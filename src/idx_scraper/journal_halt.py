@@ -12,11 +12,11 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-WIB = timezone(timedelta(hours=7))
+from .timeutil import WIB
 
 #: Nama variabel lingkungan penimpa lokasi berkas.
 HALT_PATH_ENV = "IDX_JOURNAL_HALT"

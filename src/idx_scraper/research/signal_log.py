@@ -30,7 +30,7 @@ Contoh pakai:
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import numpy as np
@@ -39,6 +39,7 @@ import pandas as pd
 from .. import db
 from ..analysis import calculate_indicators, is_mechanical_sell, signal_series
 from ..logging_setup import say
+from ..timeutil import WIB
 from .events import _nw_tstat
 
 # --- parameter default ------------------------------------------------------
@@ -50,7 +51,6 @@ BACKFILL_MONTHS_DEFAULT = 18
 
 SIGNAL_TYPES = ("BUY", "SELL")
 
-WIB = timezone(timedelta(hours=7))  # tanggal bursa mengikuti WIB, bukan tz mesin
 
 _DDL = """
 create table if not exists research.signal_log (

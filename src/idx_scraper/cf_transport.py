@@ -31,6 +31,8 @@ from typing import TYPE_CHECKING, Any, TypeAlias
 
 from curl_cffi import requests as cf_requests
 
+from .const import IDX_BASE
+
 if TYPE_CHECKING:
     # Playwright hanya diimpor runtime di dalam BrowserTransport (lihat docstring
     # modul); untuk anotasi cukup tipe saat mengetik saja.
@@ -43,7 +45,6 @@ JSONValue: TypeAlias = dict[str, "JSONValue"] | list["JSONValue"] | str | int | 
 
 logger = logging.getLogger(__name__)
 
-IDX_BASE = "https://www.idx.co.id"
 _REVIVE_COOLDOWN_SEC = 600
 # Override via env supaya script manual bisa jalan berdampingan dengan
 # scheduler yang sedang memegang profile utama (Chrome menolak dua instance

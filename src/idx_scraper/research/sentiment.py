@@ -31,14 +31,13 @@ Batasan yang dipegang:
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 from .. import db
-
-WIB = timezone(timedelta(hours=7))
+from ..coerce import as_float
+from ..timeutil import WIB
 
 # --- bobot komponen emiten (jumlah 1; dinormalisasi ulang bila ada yang kosong)
 WEIGHTS = {"foreign": 0.40, "imbalance": 0.35, "absorption": 0.25}
@@ -279,10 +278,10 @@ def build(
             {
                 "code": code,
                 "name": r.get("name"),
-                "close": _num(r.get("close")),
-                "percent": _num(percent),
-                "value": _num(value_f),
-                "foreign_net": _num(foreign_f),
+                "close": _round4(r.get("close")),
+                "percent": _round4(percent),
+                "value": _round4(value_f),
+                "foreign_net": _round4(foreign_f),
                 "foreign_net_pct": None if ratio is None else round(ratio, 6),
                 "ob_imbalance": None,
                 "ob_absorption": None,
@@ -323,9 +322,9 @@ def build(
             "up": up,
             "down": down,
             "flat": flat,
-            "index_percent": _num(index_pct),
-            "total_value": _num(total_value),
-            "total_foreign_net": _num(total_foreign),
+            "index_percent": _round4(index_pct),
+            "total_value": _round4(total_value),
+            "total_foreign_net": _round4(total_foreign),
             "foreign_to_value": None if foreign_to_value is None else round(foreign_to_value, 6),
         }
     )
@@ -352,14 +351,10 @@ def build(
     }
 
 
-def _num(v: Any) -> float | None:
-    if v is None:
-        return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return None if math.isnan(f) else round(f, 4)
+def _round4(value: Any) -> float | None:
+    """Angka dibulatkan 4 desimal agar payload sentimen tidak derau digit."""
+    hasil = as_float(value)
+    return None if hasil is None else round(hasil, 4)
 
 
 # --------------------------------------------------------------------------- #

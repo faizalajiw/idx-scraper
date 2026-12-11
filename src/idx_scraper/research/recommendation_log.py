@@ -35,8 +35,7 @@ from __future__ import annotations
 
 import argparse
 import logging
-import math
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any
 
 import numpy as np
@@ -44,8 +43,10 @@ import pandas as pd
 
 from .. import db
 from ..analysis import calculate_indicators, signal_series
+from ..coerce import as_float
 from ..logging_setup import say
 from ..smart_money import PRICE_WINDOW, pattern_flags
+from ..timeutil import WIB
 from .recommend import assign_grades, score_candidate
 from .signal_log import DEFAULT_HORIZONS, NLAGS_DEFAULT, attach_outcomes
 
@@ -56,7 +57,6 @@ SESSION_LOOKBACK = 300  # sesi ditarik untuk rolling 252 + warmup
 BACKFILL_MONTHS_DEFAULT = 6
 MIN_HISTORY_DEFAULT = 60
 
-WIB = timezone(timedelta(hours=7))
 
 _DDL = """
 create table if not exists research.recommendation_log (
@@ -161,25 +161,15 @@ def load_candidate_panel(dsn: str, sessions: int = SESSION_LOOKBACK) -> dict[str
             panel.setdefault(code, []).append(
                 {
                     "date": str(r["date"])[:10],
-                    "net_idr": _num(r["net_idr"]),
-                    "value": _num(r["value"]),
-                    "close": _num(r["close"]),
-                    "high": _num(r["high"]),
-                    "low": _num(r["low"]),
-                    "volume": _num(r["volume"]),
+                    "net_idr": as_float(r["net_idr"]),
+                    "value": as_float(r["value"]),
+                    "close": as_float(r["close"]),
+                    "high": as_float(r["high"]),
+                    "low": as_float(r["low"]),
+                    "volume": as_float(r["volume"]),
                 }
             )
     return {c: {"name": names.get(c), "rows": rows} for c, rows in panel.items()}
-
-
-def _num(value: Any) -> float | None:
-    if value is None:
-        return None
-    try:
-        x = float(value)
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) else None
 
 
 # --------------------------------------------------------------------------- #
@@ -235,10 +225,10 @@ def _code_metrics(code: str, name: str | None, rows: list[dict[str, Any]]) -> pd
     sell_ids: list[tuple[str, ...]] = []
     for i in range(len(df)):
         flags = pattern_flags(
-            _num(range10.iloc[i]),
-            _num(chg10.iloc[i]),
-            _num(vol_ratio.iloc[i]),
-            _num(netval10.iloc[i]),
+            as_float(range10.iloc[i]),
+            as_float(chg10.iloc[i]),
+            as_float(vol_ratio.iloc[i]),
+            as_float(netval10.iloc[i]),
         )
         buy_ids.append(
             tuple(pid for pid in ("silent_accumulation", "initiation") if flags.get(pid))
@@ -370,15 +360,15 @@ def candidates_for_date(
             "close": row.close,
             "signal": row.signal,
             "trend_up": bool(row.trend_up),
-            "rsi": _num(row.rsi),
-            "mom_20d": _num(row.mom_20d),
-            "vol_daily": _num(row.vol_daily),
-            "dist_52w_pct": _num(row.dist_52w_pct),
-            "vol_ratio": _num(row.vol_ratio),
-            "bb_lower": _num(row.bb_lower),
-            "range_low_20": _num(row.range_low_20),
-            "value": _num(row.value),
-            "z_score": _num(row.z_score),
+            "rsi": as_float(row.rsi),
+            "mom_20d": as_float(row.mom_20d),
+            "vol_daily": as_float(row.vol_daily),
+            "dist_52w_pct": as_float(row.dist_52w_pct),
+            "vol_ratio": as_float(row.vol_ratio),
+            "bb_lower": as_float(row.bb_lower),
+            "range_low_20": as_float(row.range_low_20),
+            "value": as_float(row.value),
+            "z_score": as_float(row.z_score),
             "hist_days": int(row.hist_days),
             "pattern_buy": tuple(row.pattern_buy or ()),
             "pattern_sell": tuple(row.pattern_sell or ()),

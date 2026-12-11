@@ -6,16 +6,15 @@ Terpisah dari ``research.ic`` agar modul engine tetap murni analitik.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 from .. import db
 from ..logging_setup import say
+from ..timeutil import WIB
 from .composite import invalidate_caches
 from .ic import run_ic_analysis
 from .ic_history import save_ic_summary
-
-WIB = timezone(timedelta(hours=7))
 
 
 def run_and_store(dsn: str, horizons: list[int] | None = None) -> dict[str, Any]:

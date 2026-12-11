@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..cache import _research_cache_get, _research_cache_put
 from ..database import get_cursor
 from ..sector_map import FALLBACK_SECTOR, sector_for
-from ._common import _f, _latest_eod_date, _research_cache_get, _research_cache_put
+from ._common import _f, _latest_eod_date
 
 
 def get_broker_summary(code: str, date: str | None = None) -> dict[str, Any]:

@@ -13,14 +13,14 @@ idx-scraper/):
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 from .. import db
 from ..broker_store import parse_broker_rows, upsert_broker_rows
 from ..client import IDXClient
+from ..timeutil import WIB
 
-WIB = timezone(timedelta(hours=7))
 ENDPOINT = "/primary/TradingSummary/GetBrokerSummary"
 
 

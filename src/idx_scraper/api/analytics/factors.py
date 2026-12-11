@@ -6,8 +6,9 @@ from datetime import datetime
 from typing import Any
 
 from ... import db
+from ..cache import _research_cache_get, _research_cache_put
 from ..database import get_cursor
-from ._common import WIB, _f, _latest_index, _research_cache_get, _research_cache_put, logger
+from ._common import WIB, _f, _latest_index, logger
 from .screener import _latest_orderbook_factors
 
 

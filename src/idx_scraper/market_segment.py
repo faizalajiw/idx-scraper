@@ -23,6 +23,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .coerce import as_float, as_int
+
 DDL = """
 create table if not exists research.market_segment_daily (
     trade_date      date        not null,
@@ -50,25 +52,6 @@ alter table research.raw_eod add column if not exists nr_freq   bigint;
 """
 
 
-def _num(v: Any) -> float | None:
-    if v is None:
-        return None
-    if isinstance(v, (int, float)):
-        return float(v)
-    s = str(v).strip().replace(",", "")
-    if not s:
-        return None
-    try:
-        return float(s)
-    except (TypeError, ValueError):
-        return None
-
-
-def _int(v: Any) -> int | None:
-    n = _num(v)
-    return int(n) if n is not None else None
-
-
 def aggregate_day(rows: list[Any]) -> dict[str, Any]:
     """Jumlahkan baris EodStockRow satu tanggal -> total reguler & non-reguler.
 
@@ -83,7 +66,7 @@ def aggregate_day(rows: list[Any]) -> dict[str, Any]:
         # ``float`` sudah mencakup ``int`` di anotasi (PEP 484 numeric tower).
         if v is None:
             return acc
-        n = _num(v)
+        n = as_float(v)
         return acc if n is None else (acc or 0) + n
 
     for r in rows:
@@ -103,14 +86,14 @@ def aggregate_day(rows: list[Any]) -> dict[str, Any]:
         return (a or 0) + (b or 0)
 
     return {
-        "regular_volume": _int(reg_vol),
-        "regular_value": _num(reg_val),
-        "regular_frequency": _int(reg_freq),
-        "non_regular_volume": _int(nr_vol),
-        "non_regular_value": _num(nr_val),
-        "non_regular_frequency": _int(nr_freq),
-        "total_volume": _int(_tot(reg_vol, nr_vol)),
-        "total_value": _num(_tot(reg_val, nr_val)),
+        "regular_volume": as_int(reg_vol),
+        "regular_value": as_float(reg_val),
+        "regular_frequency": as_int(reg_freq),
+        "non_regular_volume": as_int(nr_vol),
+        "non_regular_value": as_float(nr_val),
+        "non_regular_frequency": as_int(nr_freq),
+        "total_volume": as_int(_tot(reg_vol, nr_vol)),
+        "total_value": as_float(_tot(reg_val, nr_val)),
         "stock_count": len(codes),
     }
 

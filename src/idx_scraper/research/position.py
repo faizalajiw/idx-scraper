@@ -17,6 +17,7 @@ from typing import Any
 
 import pandas as pd
 
+from ..coerce import as_float, as_int
 from .recommend import DEFAULT_RISK_PCT, MAX_POSITION_PCT, position_size_pct
 
 #: Satu lot Bursa Efek Indonesia = 100 lembar. Lot selalu dibulatkan ke bawah:
@@ -52,22 +53,6 @@ class PositionLimits:
 
 
 DEFAULT_LIMITS = PositionLimits()
-
-
-def _num(value: Any) -> float | None:
-    """Angka finit atau None. Bool ditolak (True bukan 1 di konteks ini)."""
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        out = float(value)
-    except (TypeError, ValueError):
-        return None
-    return out if math.isfinite(out) else None
-
-
-def _int_of(value: Any) -> int | None:
-    n = _num(value)
-    return None if n is None else int(n)
 
 
 def _concurrent_risk(risk_pct: float, open_positions: int | None) -> float | None:
@@ -169,18 +154,18 @@ def _normalize_position_inputs(
     sudah menolaknya, tetapi fungsi murni tetap tidak boleh menghasilkan risiko
     negatif atau ruang eksposur di atas 100% untuk pemanggil berikutnya.
     """
-    risk = _num(risk_pct)
+    risk = as_float(risk_pct)
     if risk is None or risk <= 0:
         risk = float(DEFAULT_RISK_PCT)
 
-    m = _num(modal)
+    m = as_float(modal)
     if m is not None and m <= 0:
         m = None
 
-    open_n = _int_of(open_positions)
+    open_n = as_int(open_positions)
     if open_n is not None and open_n < 0:
         open_n = None
-    expo = _num(exposure_pct)
+    expo = as_float(exposure_pct)
     if expo is not None and expo < 0:
         expo = None
 
@@ -199,7 +184,7 @@ def _position_caps(
     """Empat plafon porsi (spec bagian 4): per nama, likuiditas, rezim, portofolio."""
     caps: dict[str, float | None] = {"per_name": float(limits.max_position_pct)}
 
-    adv = _num(typical_day_value)
+    adv = as_float(typical_day_value)
     if m is None or adv is None or adv <= 0:
         caps["liquidity"] = None
     else:
@@ -249,8 +234,8 @@ def _position_lots(
     rupiah: float | None = None
     risk_rupiah: float | None = None
     if m is not None:
-        e = _num(entry)
-        s = _num(stop)
+        e = as_float(entry)
+        s = as_float(stop)
         if e is not None and s is not None and e > 0:
             budget = m * pct / 100
             lots = int(budget // (ONE_LOT * e))

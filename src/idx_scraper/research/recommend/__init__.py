@@ -41,6 +41,7 @@ from .bukti import (
     _conf_rank,
     smart_money_evidence,
 )
+from .fitur import candidate_features
 from .param import (
     BAND_SHARES,
     BREAKOUT_NEAR_HIGH_PCT,
@@ -90,7 +91,6 @@ from .rencana import (
     entry_plan,
 )
 from .skor import (
-    candidate_features,
     position_size_pct,
     rank_candidates,
     score_candidate,

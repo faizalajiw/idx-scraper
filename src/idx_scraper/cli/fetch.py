@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import dotenv
 
@@ -19,8 +19,7 @@ from ..client import (
     fetch_yahoo_quotes,
 )
 from ..logging_setup import say
-
-WIB = timezone(timedelta(hours=7))
+from ..timeutil import WIB
 
 
 def _parse_watchlist(raw: str | None) -> list[str]:

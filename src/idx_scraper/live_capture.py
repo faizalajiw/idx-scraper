@@ -16,15 +16,15 @@ import logging
 import os
 import threading
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 from . import db
 from .logging_setup import say
+from .timeutil import WIB
 
 logger = logging.getLogger(__name__)
 
-WIB = timezone(timedelta(hours=7))
 _MIN_INTERVAL = 1.0
 _BACKOFF_STEPS = (5, 15, 30, 60)
 _THROTTLE_ABORT_RUN = 3

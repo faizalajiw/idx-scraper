@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..cache import _research_cache_get, _research_cache_put
 from ..database import get_cursor
 from ..sector_map import FALLBACK_SECTOR, sector_for
-from ._common import _f, _research_cache_get, _research_cache_put, logger
+from ._common import _f, logger
 from .decision import _market_return
 
 #: Sejarah untuk track record pola: cukup untuk 10-sesi jendela deteksi

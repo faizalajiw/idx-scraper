@@ -14,11 +14,10 @@ import json
 import os
 import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 from .logging_setup import say
-
-WIB = timezone(timedelta(hours=7))
+from .timeutil import WIB
 
 SOURCE_YAHOO = "YAHOO"
 SOURCE_IDX = "IDX"

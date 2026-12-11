@@ -13,17 +13,16 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 from .. import alert_rules
 from ..alerts_store import add_rule, read_rules, remove_rule
 from ..analysis import calculate_indicators, generate_signal
 from ..notify import TelegramNotifier
+from ..timeutil import WIB
 from .database import get_cursor
 from .services import _build_frame, _f
-
-WIB = timezone(timedelta(hours=7))
 
 _CODE_RE = re.compile(r"^[A-Z]{4}$")
 

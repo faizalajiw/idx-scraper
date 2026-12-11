@@ -8,6 +8,8 @@ from typing import Any
 import pandas as pd
 
 from ...analysis import calculate_indicators, generate_signal, is_mechanical_sell
+from ..broker_scores import broker_scores_by_code
+from ..cache import _research_cache_get, _research_cache_put
 from ..database import get_cursor
 from .inti import WIB, _f, _norm_date, logger
 from .pasar import _live_bar, _load_ohlc_by_date, _merge_live_bar
@@ -61,8 +63,6 @@ def _hold_layer_broker() -> tuple[dict[str, dict[str, Any]], bool]:
     menunggu. Gagal atau belum tervalidasi -> lapisan tidak aktif (adj 0) dan
     hold-check berperilaku persis seperti sebelum fitur ini ada.
     """
-    from ..analytics import broker_scores_by_code
-
     try:
         return broker_scores_by_code()
     except Exception as e:
@@ -320,8 +320,6 @@ def get_hold_check(codes: list[str], min_days: int = 40) -> list[dict[str, Any]]
     # dan perhitungannya mahal (~4-5s untuk seluruh watchlist). Cache 10 menit
     # di kunci (codes, min_days); serve loop mengosongkannya tiap refresh via
     # POST /api/cache/clear.
-    from ..analytics import _research_cache_get, _research_cache_put
-
     cache_key = f"hold_check:{','.join(sorted(codes))}:{min_days}"
     cached = _research_cache_get(cache_key)
     if cached is not None:

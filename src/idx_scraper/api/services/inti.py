@@ -8,16 +8,15 @@ menyajikan hasilnya.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 import pandas as pd
 
+from ...timeutil import WIB
 from ..database import get_cursor
 
 logger = logging.getLogger(__name__)
-
-WIB = timezone(timedelta(hours=7))
 
 
 def _today() -> str:

@@ -12,12 +12,14 @@ penolakan jam 17:00 lalu klaim jam 18:00, dan keduanya benar.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 import pandas as pd
 
 from .. import db
+from ..coerce import as_float
+from ..timeutil import WIB
 from .claim_eval import VERDICT_HORIZON, claim_outcomes, claim_verdict, format_record_line
 from .journal import (
     CLAIM_COLUMNS,
@@ -36,7 +38,6 @@ from .position import position_plan
 
 #: Zona bursa. Dipakai untuk batas akhir jendela pengukuran: tanggal lokal mesin
 #: bisa berbeda sehari dari WIB, dan run susulan tengah malam akan bergeser.
-WIB = timezone(timedelta(hours=7))
 
 #: DDL yang sama dengan ``sql/journal.sql`` (berkas itu untuk deploy, ini untuk jalan).
 _DDL = """
@@ -83,16 +84,6 @@ _OUTCOME_STATUS = {"target": STATUS_TARGET, "stop": STATUS_STOP, "timeout": STAT
 #: Batas baca ringkasan. Buku ini kecil (3 sampai 5 baris per sesi), tetapi
 #: ringkasannya tidak boleh bergantung pada ukuran itu selamanya.
 SUMMARY_LIMIT = 5000
-
-
-def _num(value: Any) -> float | None:
-    if value is None:
-        return None
-    try:
-        out = float(value)
-    except (TypeError, ValueError):
-        return None
-    return out
 
 
 def _tanggal(value: Any) -> str | None:
@@ -164,17 +155,17 @@ def candidates_for(
 
     keluar: list[dict[str, Any]] = []
     for r in rows:
-        rencana = position_plan(entry=_num(r.get("entry_ref")), stop=_num(r.get("stop")))
+        rencana = position_plan(entry=as_float(r.get("entry_ref")), stop=as_float(r.get("stop")))
         keluar.append(
             {
                 **r,
                 "trade_date": _tanggal(r.get("trade_date")),
-                "entry_ref": _num(r.get("entry_ref")),
-                "stop": _num(r.get("stop")),
-                "target": _num(r.get("target")),
+                "entry_ref": as_float(r.get("entry_ref")),
+                "stop": as_float(r.get("stop")),
+                "target": as_float(r.get("target")),
                 "horizon_days": r.get("horizon_days"),
-                "ref_adj": _num(r.get("ref_adj")),
-                "size_pct": _num(rencana.get("pct")),
+                "ref_adj": as_float(r.get("ref_adj")),
+                "size_pct": as_float(rencana.get("pct")),
             }
         )
     return keluar
@@ -387,7 +378,7 @@ def fill_outcomes_from_frames(
         status = _OUTCOME_STATUS.get(str(r.get("outcome")), STATUS_OPEN)
         abn = None
         if status != STATUS_OPEN:
-            abn = _num(r.get(f"abn_{int(r['horizon_days'])}"))
+            abn = as_float(r.get(f"abn_{int(r['horizon_days'])}"))
         keluar.append(
             {
                 "code": asal["code"],

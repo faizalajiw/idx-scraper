@@ -31,13 +31,13 @@ indeks hanya lewat scripts/backfill_index_eod.py (Yahoo, provenance beda).
 from __future__ import annotations
 
 import contextlib
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time
 
 from .. import db
 from ..client import IDXClient
 from ..logging_setup import say
+from ..timeutil import WIB
 
-WIB = timezone(timedelta(hours=7))
 # Closing auction — strictly after snapshot polling 15:59:xx, so this row wins.
 CLOSE_T = time(16, 0, 0)
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from .fitur import candidate_features
 from .param import (
     BAND_SHARES,
     COMPONENT_WEIGHTS,
@@ -113,8 +114,6 @@ def own_history_percentile(metrics: Any, code: str, horizon: int) -> float | Non
     if sub is None or len(sub) < 20:
         return None
     ordered = sub.sort_values("date")
-    from .skor import candidate_features
-
     scores = [
         score_components(candidate_features(row), int(horizon)) for _, row in ordered.iterrows()
     ]

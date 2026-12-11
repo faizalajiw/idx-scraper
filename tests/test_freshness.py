@@ -231,13 +231,12 @@ def _patch_board(monkeypatch, *, gate: dict | None = None, freshness=None) -> di
     sendiri, bukan lewat re-export paket.
     """
     from idx_scraper.api import analytics
+    from idx_scraper.api import cache as api_cache
 
     cache: dict = {}
-    # Patch di DUA tempat: `recommendation` (pemakai langsung) dan `_common`
-    # (namespace `research_cache_once` — sebelum split keduanya satu modul).
     monkeypatch.setattr(analytics.recommendation, "_recommendation_context", _analytics_ctx)
     monkeypatch.setattr(analytics.recommendation, "_regime_gate", lambda: gate)
-    for modul in (analytics.recommendation, analytics._common):
+    for modul in (analytics.recommendation, api_cache):
         monkeypatch.setattr(modul, "_research_cache_get", lambda key: cache.get(key))
         monkeypatch.setattr(
             modul,

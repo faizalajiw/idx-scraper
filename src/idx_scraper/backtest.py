@@ -31,14 +31,13 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Self
 
 from . import db
 from .logging_setup import say
-
-WIB = timezone(timedelta(hours=7))
+from .timeutil import WIB
 
 
 class RebalanceFreq(StrEnum):

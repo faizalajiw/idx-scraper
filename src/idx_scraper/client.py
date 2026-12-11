@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import math
 import threading
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import yfinance as yf
@@ -17,7 +17,9 @@ from curl_cffi import requests as cf_requests
 from pydantic import BaseModel
 
 from .cf_transport import make_transport
+from .const import IDX_BASE
 from .models import EodStockRow, IndexQuote, StockQuote
+from .timeutil import WIB
 
 if TYPE_CHECKING:
     # Hanya untuk anotasi: tiga bentuk transport yang bisa dipakai sesi.
@@ -26,9 +28,6 @@ if TYPE_CHECKING:
     Transport = AutoTransport | BrowserTransport | HttpTransport
 
 logger = logging.getLogger(__name__)
-
-WIB = timezone(timedelta(hours=7))
-IDX_BASE = "https://www.idx.co.id"
 
 
 class IDXClient:

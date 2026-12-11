@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 import urllib.request
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urljoin
 
@@ -20,8 +20,8 @@ from bs4 import BeautifulSoup
 from . import db
 from .logging_setup import say
 from .news_sources import BASE_URL, SOURCE
+from .timeutil import WIB
 
-WIB = timezone(timedelta(hours=7))
 UA = "Mozilla/5.0 (compatible; market-labs-news/1.0)"
 
 DDL = """

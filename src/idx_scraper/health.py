@@ -44,11 +44,10 @@ from __future__ import annotations
 import os
 import statistics
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from . import db
-
-WIB = timezone(timedelta(hours=7))
+from .timeutil import WIB
 
 # Lewat jam ini (WIB) di hari kerja, EOD hari ini dianggap telat kalau belum ada.
 # 17:30, bukan 16:00: ringkasan EOD per saham IDX diukur baru terbit 17:13:32

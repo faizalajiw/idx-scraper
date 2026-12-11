@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from idx_scraper.broker_store import _int, _num, parse_broker_rows
+from idx_scraper.broker_store import parse_broker_rows
 
 
 def test_parse_normal_payload():
@@ -79,13 +79,3 @@ def test_empty_or_broken_payloads():
 def test_code_whitespace_is_stripped():
     payload = {"data": [{"IDFirm": "  AB  "}]}
     assert parse_broker_rows(payload)[0]["broker_code"] == "AB"
-
-
-def test_num_int_helpers():
-    assert _num(1.5) == 1.5
-    assert _num("2,000") == 2000.0
-    assert _num("") is None
-    assert _num(None) is None
-    assert _num("bukan angka") is None
-    assert _int("3.7") == 3
-    assert _int(None) is None

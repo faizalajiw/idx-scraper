@@ -11,9 +11,9 @@ dengan keputusan lapis 4 di ``docs/superpowers/specs/2026-10-18-spec-mesin-keput
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
+from ..coerce import as_float, as_int
 from ..freshness import SEGAR
 from .claim_eval import VERDICT_HORIZON
 
@@ -69,22 +69,6 @@ CLAIM_COLUMNS = (
     "outcome_abn",
     "touch_date",
 )
-
-
-def _num(value: Any) -> float | None:
-    """Angka finit atau None. Bool ditolak (True bukan 1 di konteks ini)."""
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        out = float(value)
-    except (TypeError, ValueError):
-        return None
-    return out if math.isfinite(out) else None
-
-
-def _int_of(value: Any) -> int | None:
-    n = _num(value)
-    return None if n is None else int(n)
 
 
 def claim_gate(
@@ -155,15 +139,15 @@ def claim_reject_reason(
     Ini yang menjaga janji spec 6.2: klaim yang tidak bisa dieksekusi tidak
     pernah masuk buku, dan penolakannya punya nama supaya bisa dibaca.
     """
-    harga_masuk = _num(entry)
-    harga_stop = _num(stop)
-    harga_target = _num(target)
+    harga_masuk = as_float(entry)
+    harga_stop = as_float(stop)
+    harga_target = as_float(target)
 
     if harga_stop is None:
         return REJECT_MISSING_STOP
     if harga_target is None:
         return REJECT_MISSING_TARGET
-    if (_num(size_pct) or 0.0) <= 0 and (_int_of(size_lots) or 0) <= 0:
+    if (as_float(size_pct) or 0.0) <= 0 and (as_int(size_lots) or 0) <= 0:
         return REJECT_MISSING_SIZE
     if (
         harga_masuk is None
@@ -172,7 +156,7 @@ def claim_reject_reason(
         or harga_target <= harga_masuk
     ):
         return REJECT_GEOMETRY
-    horizon = _int_of(horizon_days)
+    horizon = as_int(horizon_days)
     if horizon is None or horizon < 1:
         return REJECT_HORIZON
     return None
@@ -198,12 +182,12 @@ def claim_from_candidate(
     if not code:
         return None
 
-    size_pct = _num(candidate.get("size_pct"))
-    size_lots = _int_of(candidate.get("size_lots"))
-    horizon = _int_of(candidate.get("horizon_days"))
-    harga_masuk = _num(candidate.get("entry_ref"))
-    harga_stop = _num(candidate.get("stop"))
-    harga_target = _num(candidate.get("target"))
+    size_pct = as_float(candidate.get("size_pct"))
+    size_lots = as_int(candidate.get("size_lots"))
+    horizon = as_int(candidate.get("horizon_days"))
+    harga_masuk = as_float(candidate.get("entry_ref"))
+    harga_stop = as_float(candidate.get("stop"))
+    harga_target = as_float(candidate.get("target"))
 
     ditolak = claim_reject_reason(
         entry=harga_masuk,
@@ -225,11 +209,11 @@ def claim_from_candidate(
         "ref_raw": harga_masuk,
         "stop_raw": harga_stop,
         "target_raw": harga_target,
-        "ref_adj": _num(ref_adj),
+        "ref_adj": as_float(ref_adj),
         "horizon_days": horizon,
         "size_pct": size_pct,
         "size_lots": size_lots,
-        "size_rupiah": _num(candidate.get("size_rupiah")),
+        "size_rupiah": as_float(candidate.get("size_rupiah")),
         "regime": regime,
         "vol_state": vol_state,
         "freshness_status": freshness_status,
@@ -269,11 +253,11 @@ def summarize_claims(rows: list[dict[str, Any]]) -> dict[str, Any]:
         per_sesi.setdefault(tanggal, [])
         klaim_per_sesi[tanggal] = klaim_per_sesi.get(tanggal, 0) + 1
 
-        cocok_horizon = _int_of(row.get("horizon_days")) == VERDICT_HORIZON
+        cocok_horizon = as_int(row.get("horizon_days")) == VERDICT_HORIZON
         if not cocok_horizon:
             mismatch += 1
 
-        hasil = _num(row.get("outcome_abn")) if cocok_horizon else None
+        hasil = as_float(row.get("outcome_abn")) if cocok_horizon else None
         if hasil is not None:
             per_sesi[tanggal].append(hasil)
             terukur += 1

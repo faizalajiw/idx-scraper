@@ -12,9 +12,10 @@ from ... import db
 from ...analysis import calculate_adx, calculate_indicators, classify_regime
 from ...freshness import expected_session
 from ...research.regime import gate
+from ..cache import _research_cache_get, _research_cache_put
 from ..database import get_cursor
 from ..sector_map import sector_for
-from ._common import WIB, _f, _latest_eod_date, _research_cache_get, _research_cache_put
+from ._common import WIB, _f, _latest_eod_date
 
 
 def get_market_regime() -> dict[str, Any]:

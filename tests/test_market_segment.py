@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from idx_scraper.market_segment import _int, _num, aggregate_day
+from idx_scraper.market_segment import aggregate_day
 
 
 def _row(code, vol, val, freq, nr_vol=None, nr_val=None, nr_freq=None):
@@ -66,13 +66,3 @@ def test_string_numbers_are_coerced():
     assert agg["non_regular_volume"] == 100
     assert agg["non_regular_value"] == 1_000.5
     assert agg["total_volume"] == 1_234_667
-
-
-def test_num_int_helpers():
-    assert _num(1.5) == 1.5
-    assert _num("2,000") == 2000.0
-    assert _num("") is None
-    assert _num(None) is None
-    assert _num("bukan angka") is None
-    assert _int("3.7") == 3
-    assert _int(None) is None

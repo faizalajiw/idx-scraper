@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .coerce import as_float, as_int
+
 DDL = """
 create table if not exists research.broker_daily (
     trade_date  date not null,
@@ -55,31 +57,12 @@ def parse_broker_rows(payload: dict[str, Any] | None) -> list[dict[str, Any]]:
             {
                 "broker_code": str(code).strip(),
                 "broker_name": item.get("FirmName") or None,
-                "volume": _int(item.get("Volume")),
-                "value": _num(item.get("Value")),
-                "frequency": _int(item.get("Frequency")),
+                "volume": as_int(item.get("Volume")),
+                "value": as_float(item.get("Value")),
+                "frequency": as_int(item.get("Frequency")),
             }
         )
     return out
-
-
-def _num(v: Any) -> float | None:
-    if v is None:
-        return None
-    if isinstance(v, (int, float)):
-        return float(v)
-    s = str(v).strip().replace(",", "")
-    if not s:
-        return None
-    try:
-        return float(s)
-    except ValueError:
-        return None
-
-
-def _int(v: Any) -> int | None:
-    n = _num(v)
-    return int(n) if n is not None else None
 
 
 def ensure_table(cur: Any) -> None:
