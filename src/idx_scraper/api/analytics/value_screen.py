@@ -13,7 +13,7 @@ from ...fundamentals import SOURCE_URL
 from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas.value_screen import ResearchStock, ValueScreenResponse, ValueScreenRow
-from .chart_tools import activity, detect, patterns, projection
+from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 
 PRICE_LOOKBACK = timedelta(days=180)
 REPORT_MAX_AGE = timedelta(days=185)
@@ -356,5 +356,10 @@ def chart_research(code, day, horizon):
         for event in detect(recent[i - 22 : i])
     ]
     return dict(
-        code=code, date=day, events=events, projection=projection([b.close for b in bars], horizon)
+        code=code,
+        date=day,
+        events=events,
+        activity=activity_history(bars),
+        scenario=close_scenario(bars),
+        projection=projection([b.close for b in bars], horizon),
     )

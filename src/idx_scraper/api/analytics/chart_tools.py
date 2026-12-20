@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from statistics import mean
+from statistics import mean, stdev
 
 import numpy as np
 
+from ...research.recommend.rencana import entry_plan
 from ...smart_money import verdict
 
 
@@ -97,6 +98,44 @@ def patterns(bars):
     return found
 
 
+def _relative(bars, field):
+    values = [getattr(b, field) for b in bars[-21:]]
+    if len(values) == 21 and all(v is not None and v > 0 for v in values):
+        return values[-1] / mean(values[:-1])
+    return None
+
+
+def activity_history(bars):
+    history = []
+    for i in range(max(0, len(bars) - 120), len(bars)):
+        bar = bars[i]
+        ratio = _relative(bars[max(0, i - 20) : i + 1], "value")
+        history.append(
+            dict(
+                date=bar.day, net=bar.net, value_ratio=ratio, spike=ratio is not None and ratio >= 2
+            )
+        )
+    return history
+
+
+def close_scenario(bars):
+    if len(bars) < 21:
+        return None
+    returns = [b.close / a.close - 1 for a, b in zip(bars[-21:-1], bars[-20:], strict=True)]
+    plan = entry_plan(
+        close=bars[-1].close,
+        range_low_20=min(b.low for b in bars[-20:]),
+        vol_daily=stdev(returns),
+        signal=None,
+        trend_up=None,
+        rsi=None,
+        bb_lower=None,
+        dist_52w_pct=None,
+        vol_ratio=None,
+    )
+    return {key: plan[key] for key in ("entry_ref", "stop", "target", "rr")} if plan else None
+
+
 def activity(bars):
     if not bars:
         return {}
@@ -114,18 +153,12 @@ def activity(bars):
     ]
     flow = verdict(rows, days=10)
 
-    def relative(field):
-        values = [getattr(b, field) for b in bars[-21:]]
-        if len(values) == 21 and all(v is not None and v > 0 for v in values):
-            return values[-1] / mean(values[:-1])
-        return None
-
     return dict(
         flow=None if flow["insufficient"] else flow["side"],
         net=flow["net_sum_idr"],
         share=flow["netval_pct"],
-        volume_ratio=relative("volume"),
-        value_ratio=relative("value"),
+        volume_ratio=_relative(bars, "volume"),
+        value_ratio=_relative(bars, "value"),
     )
 
 

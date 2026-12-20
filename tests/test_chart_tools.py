@@ -2,7 +2,13 @@ from datetime import date, timedelta
 
 import pytest
 
-from idx_scraper.api.analytics.chart_tools import activity, detect, projection
+from idx_scraper.api.analytics.chart_tools import (
+    activity,
+    activity_history,
+    close_scenario,
+    detect,
+    projection,
+)
 from idx_scraper.api.analytics.value_screen import PriceBar
 
 
@@ -32,6 +38,24 @@ def test_daily_activity_excludes_current_session_from_baseline():
     assert signal["volume_ratio"] == 2
     assert signal["flow"] == "akumulasi"
     assert activity(bars[:3])["flow"] is None
+
+
+def test_chart_activity_is_point_in_time():
+    bars = sample()
+    bars[-2] = bars[-2]._replace(value=2000, net=-35)
+    bars[-1] = bars[-1]._replace(value=None, net=None)
+    history = activity_history(bars)
+    assert history[-2] == dict(date=bars[-2].day, net=-35, value_ratio=2, spike=True)
+    assert history[19]["value_ratio"] is None
+    assert history[-1]["net"] is None and not history[-1]["spike"]
+    assert len(activity_history(bars * 6)) == 120
+
+
+def test_close_scenario_requires_history_and_reuses_stop_rules():
+    bars = sample()
+    assert close_scenario(bars[:20]) is None
+    assert close_scenario(bars) == dict(entry_ref=100, stop=90, target=120, rr=2)
+    assert close_scenario([b._replace(low=50) for b in bars])["stop"] == 95
 
 
 @pytest.mark.parametrize("horizon", [5, 10, 20, 60])
