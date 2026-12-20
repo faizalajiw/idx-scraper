@@ -320,7 +320,7 @@ def get_broker_flow(days: int = 20, top_n: int = 5) -> dict[str, Any]:
     if cached is not None:
         return cached
 
-    from ..broker_flow import (
+    from ...broker_flow import (
         CATEGORIES,
         classify_broker,
         composition,

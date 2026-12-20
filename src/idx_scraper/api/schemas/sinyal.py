@@ -101,6 +101,7 @@ class SignalTrack(BaseModel):
 
 
 class IndicatorBar(PriceBar):
+    trend: str | None = None
     ma_short: float | None = None
     ma_long: float | None = None
     rsi: float | None = None

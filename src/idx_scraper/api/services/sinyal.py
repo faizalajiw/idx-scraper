@@ -448,6 +448,10 @@ def get_technical_chart(code: str) -> dict[str, Any]:
     bars: list[dict[str, Any]] = []
     for _, row in df.iterrows():
         d = row["date"]
+        fast, slow = _f(row.get("MA_Short")), _f(row.get("MA_Long"))
+        trend = None
+        if fast is not None and slow is not None:
+            trend = "up" if fast > slow else "down" if fast < slow else "flat"
         bars.append(
             {
                 "date": d.strftime("%Y-%m-%d") if hasattr(d, "strftime") else _norm_date(d),
@@ -456,8 +460,9 @@ def get_technical_chart(code: str) -> dict[str, Any]:
                 "low": _f(row.get("low")),
                 "close": _f(row.get("close")),
                 "volume": _f(row.get("volume")),
-                "ma_short": _f(row.get("MA_Short")),
-                "ma_long": _f(row.get("MA_Long")),
+                "ma_short": fast,
+                "ma_long": slow,
+                "trend": trend,
                 "rsi": _f(row.get("RSI")),
                 "bb_upper": _f(row.get("BB_Upper")),
                 "bb_lower": _f(row.get("BB_Lower")),

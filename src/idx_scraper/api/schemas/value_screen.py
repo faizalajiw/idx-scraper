@@ -1,0 +1,62 @@
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class ValueScreenRow(BaseModel):
+    code: str
+    name: str
+    sector: str
+    industry: str
+    close: float
+    ratio_type: Literal["PER", "PBV"]
+    ratio: float
+    industry_median: float
+    roe_pct: float | None
+    report_date: date
+    fib_low: float
+    fib_high: float
+    swing_low_date: date
+    swing_high_date: date
+
+
+class ResearchStock(BaseModel):
+    code: str
+    name: str
+    sector: str
+    industry: str
+    close: float
+    change: float | None
+    percent: float | None
+    value: float | None
+    ratio_type: Literal["PER", "PBV"]
+    ratio: float | None
+    per: float | None
+    pbv: float | None
+    industry_median: float | None
+    discount: float | None
+    roe_pct: float | None
+    report_date: date | None
+    valuation: Literal["cheap", "fair", "expensive"] | None
+    support: float | None
+    resistance: float | None
+    fib_low: float | None = None
+    fib_high: float | None = None
+    swing_low_date: date | None = None
+    swing_high_date: date | None = None
+    levels: dict[str, float] = Field(default_factory=dict)
+    position: Literal["inside", "below", "above"] | None = None
+    retracement: float | None = None
+    distance: float | None = None
+
+
+class ValueScreenResponse(BaseModel):
+    price_date: date | None
+    fundamentals_date: date | None
+    fundamentals_source: str
+    stock_count: int
+    comparable_count: int
+    sectors: list[str]
+    rows: list[ValueScreenRow]
+    universe: list[ResearchStock] = Field(default_factory=list)

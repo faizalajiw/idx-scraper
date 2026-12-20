@@ -278,6 +278,7 @@ menambah autentikasi dan rate limit.
 | `/api/factors/overview` | GET | Ringkasan faktor + bobot IC. |
 | `/api/valuation` | GET | z-score harga terhadap band-nya sendiri. |
 | `/api/screener` | GET | Screener dengan filter. |
+| `/api/screener/value` | GET | Saham di bawah median valuasi industri yang tutup dalam zona pullback Fibonacci. |
 | `/api/alerts` | GET | Status alert + aturan tersimpan. |
 | `/api/alerts` | POST | Tambah aturan alert. |
 | `/api/alerts/{rule_id}` | DELETE | Hapus aturan alert. |
@@ -414,6 +415,7 @@ python -m idx_scraper.cli source [YAHOO|IDX]      # view/set live data source
 ```
 
 ### Back‑fill Scripts (run manually or via scheduler)
+* `scripts/refresh_idx_fundamentals.py` — impor EPS trailing, nilai buku per saham, ROE dan tanggal laporan dari Statistik Digital IDX. Jalankan `python -m scripts.refresh_idx_fundamentals --month YYYY-MM` setelah publikasi bulan tersebut tersedia. Tanpa argumen, perintah memilih bulan kalender sebelumnya.
 * `scripts/backfill_broker_eod.py`
 * `scripts/backfill_index_eod_idx.py`
 * `scripts/backfill_index_history_yahoo.py` — isi riwayat harian IHSG (COMPOSITE) dari Yahoo untuk rentang tanggal yang bolong ke `index_summary_daily`; **tidak menyentuh** `index_quotes` dan tidak menimpa baris yang sudah ada (nilai resmi IDX tetap menang).

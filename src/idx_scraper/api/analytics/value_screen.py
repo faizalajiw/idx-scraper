@@ -1,0 +1,295 @@
+"""Irisan valuasi relatif dengan pullback Fibonacci pada harga EOD."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, timedelta
+from math import prod
+from statistics import median
+from typing import NamedTuple
+
+from ...coerce import as_float
+from ...fundamentals import SOURCE_URL
+from ..cache import research_cache_once
+from ..database import get_cursor
+from ..schemas.value_screen import ResearchStock, ValueScreenResponse, ValueScreenRow
+
+PRICE_LOOKBACK = timedelta(days=180)
+REPORT_MAX_AGE = timedelta(days=185)
+SNAPSHOT_MAX_AGE = timedelta(days=75)
+SWING_SIDE = 3
+MIN_INDUSTRY_MEMBERS = 3
+
+
+class PriceBar(NamedTuple):
+    day: date
+    high: float
+    low: float
+    close: float
+
+
+class Pullback(NamedTuple):
+    fib_low: float
+    fib_high: float
+    swing_low_date: date
+    swing_high_date: date
+
+
+def _swing(bars: list[PriceBar], lookback: int) -> tuple[PriceBar, PriceBar] | None:
+    bars = bars[-lookback:]
+    if len(bars) < 20:
+        return None
+
+    lows: list[int] = []
+    highs: list[int] = []
+    for i in range(SWING_SIDE, len(bars) - SWING_SIDE):
+        left = bars[i - SWING_SIDE : i]
+        right = bars[i + 1 : i + SWING_SIDE + 1]
+        if bars[i].low <= min(b.low for b in left) and bars[i].low < min(b.low for b in right):
+            lows.append(i)
+        if bars[i].high >= max(b.high for b in left) and bars[i].high > max(b.high for b in right):
+            highs.append(i)
+    if not highs:
+        return None
+
+    peak = highs[-1]
+    base = next((i for i in reversed(lows) if i < peak), None)
+    if base is None:
+        return None
+    previous_peak = next((i for i in reversed(highs) if i < base), None)
+    if previous_peak is None:
+        return None
+    previous_base = next((i for i in reversed(lows) if i < previous_peak), None)
+    if previous_base is None:
+        return None
+
+    low, high = bars[base].low, bars[peak].high
+    if low <= bars[previous_base].low or high <= bars[previous_peak].high or high <= low:
+        return None
+    if any(b.low < low or b.high > high for b in bars[base:]):
+        return None
+
+    return bars[base], bars[peak]
+
+
+def _zone(bars: list[PriceBar], lookback: int, band: str) -> dict:
+    swing = _swing(bars, lookback)
+    if not swing:
+        return {}
+    base, peak = swing
+    span = peak.high - base.low
+    close = bars[-1].close
+    levels = {str(p): peak.high - p / 100 * span for p in (0, 23.6, 38.2, 50, 61.8, 78.6, 100)}
+    upper, lower = (levels[key] for key in band.split("-"))
+    return dict(
+        levels=levels,
+        fib_low=lower,
+        fib_high=upper,
+        swing_low_date=base.day,
+        swing_high_date=peak.day,
+        retracement=100 * (peak.high - close) / span,
+        distance=100 * min(abs(close - lower), abs(close - upper)) / close,
+        position="below" if close < lower else "above" if close > upper else "inside",
+    )
+
+
+def fibonacci_pullback(bars: list[PriceBar]) -> Pullback | None:
+    zone = _zone(bars, 90, "61.8-78.6")
+    if zone.get("position") == "inside":
+        return Pullback(*(zone[k] for k in Pullback._fields))
+    return None
+
+
+def _load_prices(cur, day: date, codes: list[str], actions: dict) -> dict[str, list[PriceBar]]:
+    if not codes:
+        return {}
+    cur.execute(
+        """
+        select distinct on (code, trade_date) code, trade_date, high::float8 as high,
+               low::float8 as low, close::float8 as close, volume
+        from research.prices_pit
+        where trade_date between %s and %s and code = any(%s)
+        order by code, trade_date, knowledge_date desc
+        """,
+        (day - PRICE_LOOKBACK, day, codes),
+    )
+    histories: dict[str, list[PriceBar]] = defaultdict(list)
+    for row in cur:
+        high, low, close = (as_float(row[key]) for key in ("high", "low", "close"))
+        if high is None or low is None or close is None or not (0 < low <= close <= high):
+            continue
+        if not row["volume"] or row["volume"] < 0:
+            continue
+        factor = prod(
+            ratio for ex_date, ratio in actions[row["code"]] if ex_date > row["trade_date"]
+        )
+        histories[row["code"]].append(
+            PriceBar(row["trade_date"], high / factor, low / factor, close / factor)
+        )
+    return histories
+
+
+def _empty(day: date | None, snapshot: date | None = None) -> ValueScreenResponse:
+    return ValueScreenResponse(
+        price_date=day,
+        fundamentals_date=snapshot,
+        fundamentals_source=SOURCE_URL,
+        stock_count=0,
+        comparable_count=0,
+        sectors=[],
+        rows=[],
+    )
+
+
+def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenResponse:
+    with get_cursor() as cur:
+        cur.execute(
+            """
+            select p.code, p.close, p.prev_close, p.value, coalesce(f.name,p.name,p.code) as name,
+                   f.sector, f.industry, f.is_bank,
+                   f.report_date, f.eps_ttm, f.book_per_share, f.roe_pct
+            from research.latest_pit p
+            left join research.idx_fundamentals f on f.code = p.code and f.snapshot_date = %s
+            where p.trade_date = %s and p.close > 0 and p.volume > 0
+            """,
+            (snapshot, day),
+        )
+        stocks = cur.fetchall()
+
+        cur.execute(
+            """
+            select code, ex_date, ratio from research.corporate_actions
+            where ex_date between %s and %s
+              and action_type in ('split', 'reverse_split', 'bonus', 'rights')
+            """,
+            (day - PRICE_LOOKBACK, day),
+        )
+        actions = defaultdict(list)
+        changed_basis: set[str] = set()
+        unknown_adjustment: set[str] = set()
+        for row in cur.fetchall():
+            code = row["code"]
+            ratio = as_float(row["ratio"])
+            if row["ex_date"] > snapshot:
+                changed_basis.add(code)
+            if ratio is None or ratio <= 0:
+                unknown_adjustment.add(code)
+            else:
+                actions[code].append((row["ex_date"], ratio))
+
+        groups: dict[tuple[str, str, str], list[float]] = defaultdict(list)
+        metrics = {}
+        for row in stocks:
+            report, code = row["report_date"], row["code"]
+            valid = (
+                report
+                and timedelta(0) <= day - report <= REPORT_MAX_AGE
+                and code not in changed_basis
+            )
+            close = float(row["close"])
+            eps, book = row["eps_ttm"], row["book_per_share"]
+            per = close / float(eps) if valid and eps and eps > 0 else None
+            pbv = close / float(book) if valid and book and book > 0 else None
+            ratio_type = "PBV" if row["is_bank"] else "PER"
+            ratio = pbv if row["is_bank"] else per
+            key = (row["sector"] or "", row["industry"] or "", ratio_type)
+            metrics[code] = (key, per, pbv, ratio, row["roe_pct"] if valid else None)
+            if ratio is not None and key[0] and key[1]:
+                groups[key].append(ratio)
+
+        medians = {
+            key: median(ratios)
+            for key, ratios in groups.items()
+            if len(ratios) >= MIN_INDUSTRY_MEMBERS
+        }
+        codes = sorted(metrics.keys() - unknown_adjustment)
+        histories = (
+            research_cache_once(
+                f"value-history:{day}:{snapshot}",
+                lambda: _load_prices(cur, day, codes, actions),
+            )
+            or {}
+        )
+
+    matches = []
+    universe = []
+    for row in stocks:
+        code, close = row["code"], float(row["close"])
+        key, per, pbv, ratio, roe = metrics[code]
+        benchmark = medians.get(key)
+        discount = valuation = None
+        if benchmark and ratio is not None:
+            discount = (1 - ratio / benchmark) * 100
+            valuation = (
+                "cheap" if ratio < benchmark else "expensive" if ratio > benchmark else "fair"
+            )
+        history = histories.get(code, [])
+        if history and history[-1].day != day:
+            history = []
+        recent = history[-20:] if len(history) >= 20 else []
+        prev = as_float(row["prev_close"])
+        stock = ResearchStock(
+            code=code,
+            name=row["name"],
+            sector=key[0],
+            industry=key[1],
+            close=close,
+            change=close - prev if prev and prev > 0 else None,
+            percent=(close / prev - 1) * 100 if prev and prev > 0 else None,
+            value=row["value"],
+            ratio_type=key[2],
+            ratio=ratio,
+            per=per,
+            pbv=pbv,
+            industry_median=benchmark,
+            discount=discount,
+            valuation=valuation,
+            roe_pct=roe,
+            report_date=row["report_date"],
+            support=min((b.low for b in recent), default=None),
+            resistance=max((b.high for b in recent), default=None),
+            **_zone(history, lookback, band),
+        )
+        universe.append(stock)
+        if valuation == "cheap" and stock.position == "inside":
+            matches.append(ValueScreenRow(**stock.model_dump()))
+    matches.sort(key=lambda row: (row.ratio / row.industry_median, row.code))
+    return ValueScreenResponse(
+        price_date=day,
+        fundamentals_date=snapshot,
+        fundamentals_source=SOURCE_URL,
+        stock_count=len(stocks),
+        comparable_count=sum(s.valuation is not None for s in universe),
+        sectors=sorted({s.sector for s in universe if s.sector}),
+        rows=matches,
+        universe=universe,
+    )
+
+
+def get_value_screen(lookback: int = 90, band: str = "61.8-78.6") -> ValueScreenResponse:
+    with get_cursor() as cur:
+        cur.execute("select max(trade_date) as day from research.prices_pit")
+        day = cur.fetchone()["day"]
+        cur.execute("select to_regclass('research.idx_fundamentals') as fundamentals")
+        if day is None or cur.fetchone()["fundamentals"] is None:
+            return _empty(day)
+
+        cur.execute(
+            """
+            select snapshot_date, imported_at from research.idx_fundamentals
+            where snapshot_date <= %s
+            order by snapshot_date desc, imported_at desc limit 1
+            """,
+            (day,),
+        )
+        snapshot = cur.fetchone()
+
+    if snapshot is None:
+        return _empty(day)
+    period = snapshot["snapshot_date"]
+    if day - period > SNAPSHOT_MAX_AGE:
+        return _empty(day, period)
+    key = f"value-screen:{day}:{period}:{snapshot['imported_at'].isoformat()}"
+    return research_cache_once(
+        f"{key}:{lookback}:{band}", lambda: _screen(day, period, lookback, band)
+    ) or _empty(day, period)

@@ -7,6 +7,7 @@ from fastapi import HTTPException, Query
 from idx_scraper import news
 
 from .. import analytics
+from ..analytics.value_screen import get_value_screen
 from ..database import get_cursor
 from ..schemas import (
     NewsList,
@@ -17,6 +18,7 @@ from ..schemas import (
     SignalTrack,
     ValuationResponse,
 )
+from ..schemas.value_screen import ValueScreenResponse
 from ._shared import Router
 
 route = Router()
@@ -58,6 +60,14 @@ def cache_clear() -> dict:
 @route.get("/api/valuation", response_model=ValuationResponse)
 def valuation() -> dict:
     return analytics.get_valuation()
+
+
+@route.get("/api/screener/value", response_model=ValueScreenResponse)
+def value_screen(
+    lookback: int = Query(default=90, ge=30, le=90, multiple_of=30),
+    band: str = Query(default="61.8-78.6", pattern=r"^(38\.2-50|50-61\.8|61\.8-78\.6)$"),
+) -> ValueScreenResponse:
+    return get_value_screen(lookback, band)
 
 
 @route.get("/api/screener", response_model=list[ScreenerRow])
