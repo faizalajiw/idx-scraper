@@ -22,6 +22,13 @@ class ValueScreenRow(BaseModel):
 
 
 class ResearchStock(BaseModel):
+    tags: list[str] = Field(default_factory=list)
+    checks: dict[str, bool | None] = Field(default_factory=dict)
+    flow: str | None = None
+    net: float | None = None
+    share: float | None = None
+    volume_ratio: float | None = None
+    value_ratio: float | None = None
     code: str
     name: str
     sector: str

@@ -13,6 +13,7 @@ from ...fundamentals import SOURCE_URL
 from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas.value_screen import ResearchStock, ValueScreenResponse, ValueScreenRow
+from .chart_tools import activity, detect, patterns, projection
 
 PRICE_LOOKBACK = timedelta(days=180)
 REPORT_MAX_AGE = timedelta(days=185)
@@ -26,6 +27,10 @@ class PriceBar(NamedTuple):
     high: float
     low: float
     close: float
+    open: float | None = None
+    volume: float | None = None
+    value: float | None = None
+    net: float | None = None
 
 
 class Pullback(NamedTuple):
@@ -100,18 +105,21 @@ def fibonacci_pullback(bars: list[PriceBar]) -> Pullback | None:
     return None
 
 
-def _load_prices(cur, day: date, codes: list[str], actions: dict) -> dict[str, list[PriceBar]]:
+def _load_prices(
+    cur, day: date, codes: list[str], actions: dict, lookback=PRICE_LOOKBACK
+) -> dict[str, list[PriceBar]]:
     if not codes:
         return {}
     cur.execute(
         """
         select distinct on (code, trade_date) code, trade_date, high::float8 as high,
-               low::float8 as low, close::float8 as close, volume
+               low::float8 as low, close::float8 as close, volume, open::float8 as open,
+               value::float8 as value, (foreign_net*close)::float8 as net
         from research.prices_pit
         where trade_date between %s and %s and code = any(%s)
         order by code, trade_date, knowledge_date desc
         """,
-        (day - PRICE_LOOKBACK, day, codes),
+        (day - lookback, day, codes),
     )
     histories: dict[str, list[PriceBar]] = defaultdict(list)
     for row in cur:
@@ -124,7 +132,16 @@ def _load_prices(cur, day: date, codes: list[str], actions: dict) -> dict[str, l
             ratio for ex_date, ratio in actions[row["code"]] if ex_date > row["trade_date"]
         )
         histories[row["code"]].append(
-            PriceBar(row["trade_date"], high / factor, low / factor, close / factor)
+            PriceBar(
+                row["trade_date"],
+                high / factor,
+                low / factor,
+                close / factor,
+                row["open"] / factor if row["open"] else None,
+                float(row["volume"]) * factor,
+                row["value"],
+                row["net"],
+            )
         )
     return histories
 
@@ -228,7 +245,26 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             history = []
         recent = history[-20:] if len(history) >= 20 else []
         prev = as_float(row["prev_close"])
+        signals = activity(history)
+        tags = [event["label"] for event in detect(history)] + patterns(history)
+        if (signals.get("value_ratio") or 0) >= 2:
+            tags.append("Lonjakan nilai")
+        checks = {
+            "Valuasi murah": valuation == "cheap" if valuation else None,
+            "Zona Fibonacci": None,
+            "Sweep bawah": "Sweep bawah" in tags if len(history) >= 22 else None,
+            "Akumulasi": signals.get("flow") == "akumulasi" if signals.get("flow") else None,
+            "Volume > rata-rata": signals["volume_ratio"] > 1
+            if signals.get("volume_ratio")
+            else None,
+        }
+        zone = _zone(history, lookback, band)
+        if zone:
+            checks["Zona Fibonacci"] = zone["position"] == "inside"
         stock = ResearchStock(
+            tags=tags,
+            checks=checks,
+            **signals,
             code=code,
             name=row["name"],
             sector=key[0],
@@ -248,7 +284,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             report_date=row["report_date"],
             support=min((b.low for b in recent), default=None),
             resistance=max((b.high for b in recent), default=None),
-            **_zone(history, lookback, band),
+            **zone,
         )
         universe.append(stock)
         if valuation == "cheap" and stock.position == "inside":
@@ -293,3 +329,32 @@ def get_value_screen(lookback: int = 90, band: str = "61.8-78.6") -> ValueScreen
     return research_cache_once(
         f"{key}:{lookback}:{band}", lambda: _screen(day, period, lookback, band)
     ) or _empty(day, period)
+
+
+def chart_research(code, day, horizon):
+    span = timedelta(days=850)
+    with get_cursor() as cur:
+        cur.execute(
+            """select ex_date, ratio from research.corporate_actions
+            where code=%s and ex_date between %s and %s
+            and action_type in ('split','reverse_split','bonus','rights')""",
+            (code, day - span, day),
+        )
+        actions = []
+        for event in cur.fetchall():
+            ratio = as_float(event["ratio"])
+            if not ratio or ratio <= 0:
+                return None
+            actions.append((event["ex_date"], ratio))
+        bars = _load_prices(cur, day, [code], {code: actions}, span).get(code, [])
+    if not bars or bars[-1].day != day:
+        return None
+    recent = [bar for bar in bars if bar.day >= day - PRICE_LOOKBACK]
+    events = [
+        event
+        for i in range(max(22, len(recent) - 29), len(recent) + 1)
+        for event in detect(recent[i - 22 : i])
+    ]
+    return dict(
+        code=code, date=day, events=events, projection=projection([b.close for b in bars], horizon)
+    )

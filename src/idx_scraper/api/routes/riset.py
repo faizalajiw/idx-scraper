@@ -7,7 +7,8 @@ from fastapi import HTTPException, Query
 from idx_scraper import news
 
 from .. import analytics
-from ..analytics.value_screen import get_value_screen
+from ..analytics.value_screen import chart_research, get_value_screen
+from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas import (
     NewsList,
@@ -68,6 +69,25 @@ def value_screen(
     band: str = Query(default="61.8-78.6", pattern=r"^(38\.2-50|50-61\.8|61\.8-78\.6)$"),
 ) -> ValueScreenResponse:
     return get_value_screen(lookback, band)
+
+
+@route.get("/api/chart-tools/{code}")
+def chart_tools(code: str, horizon: int = Query(20, ge=5, le=60)):
+    symbol = code.upper()
+    if (
+        len(symbol) != 4
+        or not symbol.isascii()
+        or not symbol.isalnum()
+        or horizon not in (5, 10, 20, 60)
+    ):
+        raise HTTPException(422, "Kode atau periode tidak valid")
+    screen = get_value_screen()
+    day = screen.price_date
+    if not day or not any(row.code == symbol for row in screen.universe):
+        raise HTTPException(404, "Sesi emiten belum tersedia")
+    return research_cache_once(
+        f"tools:{symbol}:{day}:{horizon}", lambda: chart_research(symbol, day, horizon)
+    )
 
 
 @route.get("/api/screener", response_model=list[ScreenerRow])
