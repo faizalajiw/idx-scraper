@@ -335,18 +335,25 @@ def get_watchlist(codes: list[str]) -> list[dict[str, Any]]:
         return []
     with get_cursor() as cur:
         cur.execute(
-            """with latest as (
-                   select distinct on (code) code, close, change, percent, volume, foreign_net
-                   from research.latest_pit
-                   order by code, trade_date desc
-               )
-               select l.code, l.close, l.change, l.percent,
-                      l.volume, l.foreign_net,
-                      (select count(*) from research.latest_pit s where s.code = l.code) as hist_days
-               from latest l
-               where l.code = any(%s)
-               order by l.percent desc nulls last""",
-            (codes,),
+            """select l.code, l.close, l.close - l.prev_close as change,
+                      case when l.prev_close > 0
+                           then round((l.close - l.prev_close) / l.prev_close * 100, 4)
+                      end as percent,
+                      l.volume, l.foreign_net, h.hist_days
+               from unnest(%s::text[]) as requested(code)
+               join lateral (
+                   select p.code, p.close, p.prev_close, p.volume, p.foreign_net
+                   from research.prices_pit p
+                   where p.code = requested.code
+                   order by p.trade_date desc, p.knowledge_date desc
+                   limit 1
+               ) l on true
+               cross join lateral (
+                   select count(distinct s.trade_date) as hist_days
+                   from research.prices_pit s where s.code = requested.code
+               ) h
+               order by percent desc nulls last""",
+            (list(dict.fromkeys(codes)),),
         )
         rows = cur.fetchall()
     return [
