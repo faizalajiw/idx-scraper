@@ -207,7 +207,7 @@ def get_market_overview() -> dict[str, Any]:
         idx = cur.fetchone()
 
         # Full-market EOD totals from the research superset (latest trade_date).
-        cur.execute("select max(trade_date) from research.latest_pit")
+        cur.execute("select max(trade_date) from research.prices_pit")
         max_date = cur.fetchone()["max"]
 
         cur.execute(

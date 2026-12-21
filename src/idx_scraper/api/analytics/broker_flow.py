@@ -100,8 +100,19 @@ def get_foreign_flow(days: int = 20) -> dict[str, Any]:
     multiplying with the day's close so cross-stock sums are meaningful.
     """
     with get_cursor() as cur:
-        cur.execute("select max(trade_date) from research.latest_pit where foreign_net is not null")
-        max_date = cur.fetchone()["max"]
+        cur.execute(
+            """select p.trade_date
+               from research.prices_pit p
+               where p.foreign_net is not null
+                 and not exists (
+                     select 1 from research.prices_pit newer
+                     where newer.code = p.code and newer.trade_date = p.trade_date
+                       and newer.knowledge_date > p.knowledge_date
+                 )
+               order by p.trade_date desc limit 1"""
+        )
+        session = cur.fetchone()
+        max_date = session["trade_date"] if session else None
 
         cur.execute(
             """select trade_date as date,
