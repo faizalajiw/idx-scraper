@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, timedelta
-from math import prod
+from math import isfinite, prod
 from statistics import median
 from typing import NamedTuple
+
+from psycopg.rows import tuple_row
 
 from ...coerce import as_float
 from ...fundamentals import SOURCE_URL
@@ -110,39 +112,56 @@ def _load_prices(
 ) -> dict[str, list[PriceBar]]:
     if not codes:
         return {}
-    cur.execute(
-        """
-        select distinct on (code, trade_date) code, trade_date, high::float8 as high,
-               low::float8 as low, close::float8 as close, volume, open::float8 as open,
-               value::float8 as value, (foreign_net*close)::float8 as net
-        from research.prices_pit
-        where trade_date between %s and %s and code = any(%s)
-        order by code, trade_date, knowledge_date desc
-        """,
-        (day - lookback, day, codes),
-    )
     histories: dict[str, list[PriceBar]] = defaultdict(list)
-    for row in cur:
-        high, low, close = (as_float(row[key]) for key in ("high", "low", "close"))
-        if high is None or low is None or close is None or not (0 < low <= close <= high):
-            continue
-        if not row["volume"] or row["volume"] < 0:
-            continue
-        factor = prod(
-            ratio for ex_date, ratio in actions[row["code"]] if ex_date > row["trade_date"]
+    with cur.connection.cursor(row_factory=tuple_row) as prices:
+        prices.execute(
+            """
+            select requested.code, p.trade_date, p.high::float8, p.low::float8,
+                   p.close::float8, p.volume, p.open::float8, p.value::float8,
+                   (p.foreign_net * p.close)::float8
+            from unnest(%s::text[]) as requested(code)
+            cross join lateral (
+                select distinct on (trade_date) trade_date, high, low, close, volume,
+                       open, value, foreign_net
+                from research.prices_pit
+                where code = requested.code and trade_date between %s and %s
+                order by trade_date, knowledge_date desc
+            ) p
+            """,
+            (list(dict.fromkeys(codes)), day - lookback, day),
+            binary=True,
         )
-        histories[row["code"]].append(
-            PriceBar(
-                row["trade_date"],
-                high / factor,
-                low / factor,
-                close / factor,
-                row["open"] / factor if row["open"] else None,
-                float(row["volume"]) * factor,
-                row["value"],
-                row["net"],
+        for code, trade_date, high, low, close, volume, opening, value, net in prices:
+            if (
+                high is None
+                or low is None
+                or close is None
+                or not 0 < low <= close <= high
+                or not isfinite(high)
+                or not volume
+                or volume < 0
+            ):
+                continue
+            adjustments = actions.get(code)
+            factor = (
+                prod(ratio for ex_date, ratio in adjustments if ex_date > trade_date)
+                if adjustments
+                else 1
             )
-        )
+            histories[code].append(
+                PriceBar(
+                    trade_date,
+                    high / factor,
+                    low / factor,
+                    close / factor,
+                    opening / factor if opening else None,
+                    float(volume) * factor,
+                    value,
+                    net,
+                )
+            )
+    for bars in histories.values():
+        bars.sort(key=lambda bar: bar.day)
     return histories
 
 
