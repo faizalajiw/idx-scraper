@@ -96,8 +96,15 @@ def test_current_memakai_basis_panel_untuk_verdict():
 def test_current_menanyakan_dua_basis_yang_berbeda():
     cur = _Cur(["2026-10-16", "2026-10-16"])
     current(cur, now=datetime(2026, 10, 18, 9, 0, tzinfo=WIB))
-    assert any("latest_pit" in q for q in cur.queries)
+    assert cur.queries[0] == "select max(trade_date) as d from research.prices_pit"
     assert any("index_quotes" in q for q in cur.queries)
+
+
+def test_current_menerapkan_tenggat_pada_tanggal_panel_yang_sama():
+    early = datetime(2026, 10, 16, 17, 29, tzinfo=WIB)
+    late = datetime(2026, 10, 16, 17, 30, tzinfo=WIB)
+    assert current(_Cur(["2026-10-15", None]), now=early)["withhold"] is False
+    assert current(_Cur(["2026-10-15", None]), now=late)["withhold"] is True
 
 
 def test_pesan_kesegaran_menyebut_tanggal_dan_alasan():
@@ -314,3 +321,5 @@ def test_basis_indeks_adalah_union_summary_dan_quotes():
     index_sql = [q for q in cur.queries if "index_" in q]
     assert len(index_sql) == 1, "basis indeks harus satu query, bukan dua definisi"
     assert "index_summary_daily" in index_sql[0] and "index_quotes" in index_sql[0]
+    assert "extract(hour from captured_at at time zone 'Asia/Jakarta') >= 16" in index_sql[0]
+    assert "order by captured_at desc limit 1" in index_sql[0]

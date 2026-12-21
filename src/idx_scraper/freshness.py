@@ -103,8 +103,10 @@ def _iso(row: Any) -> str | None:
 def session_bases(cur: Any) -> tuple[str | None, str | None]:
     """Sesi terakhir dua basis: panel saham dan indeks (spec D1 baris 108).
 
-    - **Panel saham**: ``research.latest_pit`` - basis yang dipijak verdict
-      halaman (keputusan pemilik Q2).
+    - **Panel saham**: tanggal maksimum ``research.prices_pit`` sama dengan
+      ``research.latest_pit``. View hanya memilih revisi terbaru untuk setiap
+      pasangan kode dan tanggal. Query ke tabel memakai indeks tanggal tanpa
+      mendeduplikasi seluruh riwayat.
     - **Indeks**: ``index_summary_daily`` UNION ``index_quotes`` COMPOSITE.
       Sumbernya sama dengan kalender sesi ``health.check_session_gaps``; di sini
       baris ``index_quotes`` dibatasi >= 16:00 WIB supaya snapshot intraday tidak
@@ -114,14 +116,15 @@ def session_bases(cur: Any) -> tuple[str | None, str | None]:
     menjawab pertanyaan berbeda - "apakah data indeks punya sesi terakhir" -
     sementara verdict halaman menjawab "apakah panel sahamnya sudah sampai".
     """
-    cur.execute("select max(trade_date) as d from research.latest_pit")
+    cur.execute("select max(trade_date) as d from research.prices_pit")
     panel = cur.fetchone()
     cur.execute(
         "select greatest("
         "(select max(date) from index_summary_daily where code = 'COMPOSITE'), "
-        "(select max((captured_at at time zone 'Asia/Jakarta')::date) "
+        "(select (captured_at at time zone 'Asia/Jakarta')::date "
         "from index_quotes where code = 'COMPOSITE' "
-        "and extract(hour from captured_at at time zone 'Asia/Jakarta') >= 16)"
+        "and extract(hour from captured_at at time zone 'Asia/Jakarta') >= 16 "
+        "order by captured_at desc limit 1)"
         ") as d"
     )
     return _iso(panel), _iso(cur.fetchone())

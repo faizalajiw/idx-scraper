@@ -146,8 +146,7 @@ def get_freshness() -> dict[str, Any]:
     """Kesegaran tiga-status untuk badge permukaan (spec D1).
 
     Sengaja tipis: perhitungannya hidup di `idx_scraper.freshness` (murni,
-    teruji tanpa DB), dan badge di tiap halaman cuma butuh dua query
-    `max(...)` — bukan empat pemeriksa milik `/api/data-health`.
+    teruji tanpa DB). Badge hanya membaca tanggal sesi terakhir dari dua basis.
     """
     from ... import freshness
 
