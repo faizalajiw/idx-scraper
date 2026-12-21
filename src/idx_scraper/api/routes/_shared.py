@@ -62,7 +62,8 @@ class Router:
     def delete(self, path: str, **kw: Any) -> Callable[..., Any]:
         return self._daftar("delete", path, kw)
 
-    def register(self, app: FastAPI) -> None:
-        """Pasang semua rute ke app, berurutan seperti saat dideklarasikan."""
+    def register(self, app: FastAPI, *, paths: set[str]) -> None:
+        """Pasang rute yang aktif sesuai urutan deklarasi."""
         for metode, path, kwargs, fn in self.rute:
-            getattr(app, metode)(path, **kwargs)(fn)
+            if path in paths:
+                getattr(app, metode)(path, **kwargs)(fn)

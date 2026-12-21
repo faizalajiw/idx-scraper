@@ -233,168 +233,39 @@ menambah autentikasi dan rate limit.
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/health` | GET | Simple health check (exit 0 = OK). |
-| `/api/data-health` | GET | Empat pemeriksa data yang sama dengan `idx health`. |
 | `/api/freshness` | GET | Kesegaran data per sumber. |
 | `/api/market/overview` | GET | IHSG: quote terbaru, breadth, nilai transaksi. |
-| `/api/market/regime` | GET | Rezim pasar + base rate historis. |
-| `/api/market/regime/history` | GET | Riwayat rezim per sesi. |
-| `/api/market/trade-summary` | GET | Ringkasan transaksi sesi (regular vs non-regular). |
-| `/api/market/session-movers` | GET | Pergerakan terbesar sesi berjalan. |
 | `/api/market/leaders` | GET | Papan pemimpin (gainers/losers/value). |
-| `/api/market/top-brokers` | GET | Broker teratas se-pasar. |
-| `/api/broker-flow` | GET | Komposisi aliran broker. |
-| `/api/broker-activity` | GET | Skor aktivitas broker. |
 | `/api/search` | GET | Cari emiten berdasarkan kode/nama. |
 | `/api/watchlist` | GET | Daftar watchlist + quote terakhir. |
 | `/api/watchlist` | PUT | Ganti seluruh isi watchlist. |
 | `/api/watchlist` | POST | Tambah kode ke watchlist. |
 | `/api/watchlist/{code}` | DELETE | Hapus kode dari watchlist. |
-| `/api/hold-check` | GET | Verdict tahan/jual untuk satu emiten. |
-| `/api/signals` | GET | Sinyal BUY/SELL terbaru. |
-| `/api/signals/track` | GET | Track record sinyal per horizon. |
-| `/api/stocks/{code}/history` | GET | Riwayat OHLCV point-in-time. |
 | `/api/stocks/{code}/technical` | GET | Seri indikator teknikal untuk chart. |
-| `/api/stocks/{code}/brokers` | GET | Ringkasan broker per emiten. |
-| `/api/stocks/{code}/broker-activity` | GET | Aktivitas broker per emiten. |
-| `/api/stocks/{code}/recommendation` | GET | Verdict kandidat beli + level eksekusi. |
-| `/api/stocks/{code}/decision` | GET | Ruang Keputusan (verdict + gauge). |
-| `/api/stocks/{code}/dossier` | GET | Dossier lengkap satu emiten. |
-| `/api/stocks/{code}/dossier.pdf` | GET | Dossier dalam bentuk PDF. |
-| `/api/stocks/{code}/ownership` | GET | Top-10 pemegang saham. |
-| `/api/stocks/{code}/foreign-flow` | GET | Arus asing per emiten. |
-| `/api/stocks/{code}/smart-money` | GET | Jejak smart money per emiten. |
-| `/api/stocks/{code}/events` | GET | Event study per emiten. |
-| `/api/recommendations` | GET | Rekomendasi Beli se-pasar (skor, grade, level). |
-| `/api/recommendations/track` | GET | Track record kandidat per grade/horizon. |
 | `/api/foreign-flow` | GET | Arus asing se-pasar. |
-| `/api/smart-money/radar` | GET | Radar aliran asing terkuat. |
 | `/api/smart-money/patterns` | GET | Papan pola jejak smart money. |
-| `/api/smart-money/verdicts` | GET | Watchlist verdict smart money. |
-| `/api/smart-money/track-record` | GET | Track record jejak smart money. |
-| `/api/sectors` | GET | Analisis sektor. |
-| `/api/sectors/rotation` | GET | Rotasi sektor. |
-| `/api/news/latest` | GET | Judul berita terbaru (`limit`, default 7). |
-| `/api/sentiment` | GET | Gauge sentimen pasar + skor emiten. |
-| `/api/factors/overview` | GET | Ringkasan faktor + bobot IC. |
-| `/api/valuation` | GET | z-score harga terhadap band-nya sendiri. |
-| `/api/screener` | GET | Screener dengan filter. |
 | `/api/screener/value` | GET | Saham di bawah median valuasi industri yang tutup dalam zona pullback Fibonacci. |
-| `/api/alerts` | GET | Status alert + aturan tersimpan. |
-| `/api/alerts` | POST | Tambah aturan alert. |
-| `/api/alerts/{rule_id}` | DELETE | Hapus aturan alert. |
-| `/api/alerts/test` | POST | Kirim pesan uji Telegram. |
 | `/api/cache/clear` | POST | Bersihkan cache API. |
-| `/api/journal/summary` | GET | Ringkasan buku klaim. |
-| `/api/journal/claims` | GET | Daftar klaim. |
-| `/api/journal/state` | GET | Status gerbang klaim. |
-| `/api/journal/halt` | POST | Hentikan penulisan klaim baru. |
-| `/api/journal/resume` | POST | Buka lagi penulisan klaim. |
-| `/api/backtest/config` | GET | Konfigurasi default backtest. |
-| `/api/backtest/run` | POST | Jalankan simulasi backtest (tanpa persistensi). |
-
-Catatan: `/api/market/narration` sudah dihapus (404).
+| `/api/chart-tools/{code}` | GET | Deteksi, transaksi, dan simulasi harga. |
 
 ---
 
 ## Scheduler & Jobs
-The scheduler (APScheduler, timezone WIB) starts with `python -m idx_scraper.cli serve`.
 
-| Job ID | Schedule (WIB) | Action |
-|--------|----------|--------|
-| `idx` | every 60 s (market hours) | Fetch index quote & rotate browser‑probe. |
-| `wl` | every 60 s (market hours) | Fetch watch‑list quotes. |
-| *live capture* | rolling sweep (market hours) | `IDX_LIVE_TOP` liquid + 20 movers, `IDX_LIVE_DELAY_MS` per request. |
-| `news_refresh` | every `NEWS_INTERVAL` s (default 900), no market-hours gate | Tarik judul dari `snips.stockbit.com` ke `news_items`, lalu hapus berita dengan `published_at` > 7 hari (`prune`). |
-| `refresh_preopen` | Mon-Fri 08:50 | Recompute 8 menu + clear API cache (no EOD). |
-| `refresh_s1` | Mon‑Thu 12:00 | EOD Sesi I + recompute. |
-| `refresh_s1_fri` | Fri 11:30 | EOD Sesi I + recompute. |
-| `refresh_s2` | Mon‑Fri **16:10** | EOD Sesi II + recompute (`_job_index_eod_close` 16:10, then `research.market_segment_daily`). Same pipeline as `idx refresh`. |
-| `eod_fallback` | Mon‑Fri **16:30, lalu tiap jam s/d 20:30** | Jaring kedua EOD (`_eod_catchup`): kalau EOD hari ini sudah lengkap, keluar dalam ~1 detik (satu query DB, tanpa request IDX); kalau belum, jalankan pipeline penuh. Diulang tiap jam karena dua hal yang tidak ditutup retry: penolakan IDX yang bertahan >4 menit, dan **laptop yang tidur** (proses `serve` ikut beku, bukan mati) — dengan `misfire_grace_time` 2 jam, cek terakhir masih menyala kalau mesin bangun sebelum ~22:30. Menggantikan task Windows `IDX-EOD` yang dihapus 15 Okt 2026. |
-| `health_eod` | Mon‑Fri **17:45** | Empat penjaga data, tiap jalur punya `try/except` sendiri: (1) EOD hari ini belum masuk (tenggat `IDX_EOD_DEADLINE_HOUR`/`IDX_EOD_DEADLINE_MINUTE`, default 17:30), (2) cakupan kolom `foreign_*` timpang, (3) sesi yang barisnya di bawah 50% median ("sesi separuh"), (4) hari bursa tanpa baris di tengah rentang. Log + Telegram kalau ada yang gagal. Sengaja SETELAH `eod_fallback` (16:30, slot 17:30 adalah yang pertama di belakang jendela terbit IDX) supaya alarm menilai hasil jaring kedua, bukan percobaan pertama — dan supaya "telat" berarti data memang belum masuk, bukan baru mau terbit. Penjaga 3 melewati sesi hari ini (`in_progress`): sesi yang sedang ditulis bukan kerusakan — kalau ternyata tetap kurang, cek sesi berikutnya yang mengadukan. `misfire_grace_time` 2 jam seperti `eod_fallback`: laptop yang tidur melewati 17:45 tetap mendapat alarmnya begitu bangun. |
-| `daily_ic` | Mon‑Fri **16:50** | IC analysis → `research.factor_ic_history` (bobot composite). Murni DB, tidak menyentuh IDX. |
-| `ownership_weekly` | Monday **17:00** (weekly) | Snapshot pemegang saham watchlist → `research.ownership`. Dijarakkan lebar dari `refresh_s2` (50 menit) supaya tidak berebut profil Chrome bila transport jatuh ke browser. |
-| `journal_claims` | Mon‑Fri **17:55, lalu tiap jam s/d 21:55** | Buku klaim (P6): gerbang dulu (`manual`/`data`/`regime`/`verdict`), baru kandidat. Yang ditolak tetap bercatatan di `research.claim_refusal`; idempoten pada (kode, tanggal, aturan). Diulang tiap jam karena EOD sesi hari ini baru masuk lewat jaring kedua pukul 17:30 — jadwal 17:05 yang lama selalu menulis sesi *kemarin*. |
-| `journal_outcomes` | Mon‑Fri **18:10** | Isi hasil klaim yang horizonnya sudah berjalan (target/stop/kedaluwarsa). Perpindahan status tidak pernah dibatalkan, jadi aman diulang. |
-| `journal_reminder` | Mon‑Fri **19:20** | Pengingat sore: klaim yang levelnya tersentuh, atau alarm kalau sesi ini tidak melahirkan klaim DAN tidak mencatat penolakan apa pun. Sengaja setelah dua kesempatan tulis (17:55 dan 18:55), supaya sesi yang datanya baru masuk sore tidak divonis "bisu" terlalu cepat. |
-| `refresh_weekend_am` | Sat‑Sun 08:45 | Recompute + clear cache (market closed). |
-| `refresh_weekend_pm` | Sat‑Sun 16:00 | Recompute + clear cache (market closed). |
-| `alerts` | every `IDX_ALERT_INTERVAL` s (default 300) | Telegram alerts (signals + watch rules); only registered when the bot token is set. |
+Jalankan scheduler dengan `idx serve` (APScheduler, zona WIB).
 
-Jadwal ini dikunci oleh `tests/test_serve_schedule.py` — mengubah jam tanpa
-memperbarui tes akan gagal. Tes itu menjaga tujuh invarian: `health_eod` tidak
-pernah sebelum tenggat EOD (17:30, presisi menit), tenggat itu sendiri selalu di
-belakang jam terbit IDX yang terukur (17:13–17:16), jaring kedua (`eod_fallback`)
-selalu >12 menit setelah rantai 16:10, alarm selalu setelah jaring kedua, rantai
-buku klaim selalu setelah tenggat dan pengingatnya baru setelah ≥2 kesempatan
-tulis, jaring kedua & alarm sama-sama punya `misfire_grace_time` 2 jam (menyusul
-setelah mesin bangun), dan tidak ada dua job cron yang jatuh di menit yang sama
-pada hari yang sama. Jaring kedua itu sendiri diulang tiap jam sampai 20:30 dengan
-`misfire_grace_time` 2 jam: slot yang terlewat karena mesin tidur tetap
-dikerjakan begitu mesin bangun.
-
-Urutan di dalam `refresh_s2`: EOD saham → close indeks → regime → jejak sinyal →
-rekomendasi → broker summary → clear cache. Dua langkah yang menyentuh endpoint
-berat IDX (**EOD saham**, **broker summary**) diulang sampai 3 percobaan dengan
-jeda 60 s lalu 180 s — IDX pernah menolaknya `403` hanya sesaat (15 Okt 2026:
-16:10 dan 16:15 gagal, 17:40 permintaan identik berhasil 963 baris dalam 0,3 s).
-Percobaan ulang itu **dimatikan sebelum tenggat EOD** (`_retry_percobaan`, 17:30):
-di `refresh_s1` 12:00 dan di rantai 16:10 ringkasan pasar memang belum terbit —
-terukur, EOD penuh di `_serve.log` hanya pernah berhasil 17:13:38 (16 Okt) dan
-17:16:16 (19 Okt) — jadi retry di sana hanya membuang menit dan menambah beban
-IDX. Penolakan yang bertahan lebih lama daripada dua retry ditutup job
-`eod_fallback`, yang mengulang ceknya tiap jam 16:30–20:30 sampai EOD hari itu
-benar-benar terisi (slot 17:30 adalah yang pertama di belakang jendela terbit).
-
-Dua pipeline tidak pernah berjalan bersamaan: kunci `_PIPELINE_BUSY` melewati
-job kedua (pekerjaannya sudah tercakup yang sedang jalan). Perilaku ini dikunci
-`tests/test_eod_retry.py` dan `tests/test_eod_fallback.py`.
-
-### Lubang hari bursa lampau
-`eod_fallback` dan startup `serve` sama‑sama memanggil `_eod_catchup`, dan itu
-sekarang **dua fase**: hari ini dulu (`_eod_catchup_hari_ini`), lalu hari bursa
-lampau yang bolong (`_backfill_hari_lampau`, default 21 hari bursa — atur lewat
-`IDX_BACKFILL_DAYS`, `0` mematikan). Fase kedua ada karena cek "hari ini" tidak
-bisa menyembuhkan sehari yang hilang: kalau mesin tidur/off melewati seluruh
-jendela sore (16:10–22:30), tanggal itu tidak pernah kembali. Dulu `health_eod`
-juga tidak menangkapnya — ia membandingkan tanggal **terbaru**, bukan lubang di
-tengah; sejak penjaga `check_session_gaps` disambungkan, lubang seperti itu ikut
-diadukan sore berikutnya. Karena `serve` yang tidak pernah di‑restart pun tetap
-menjalankan tick sore, lubang itu tertutup tanpa menunggu start ulang proses.
-
-Biaya saat tidak ada lubang: satu query DB per tanggal (≈ nol, nol request IDX).
-Kalau ada yang ditarik: `_simpan_eod_hari` menulis tiga tujuan yang sama seperti
-pipeline 16:10 (tabel polos, `raw_eod` + `prices_pit`, agregat pasar), lalu menu
-turunan disegarkan sekali (`do_eod=False`; jendela 1 bulan di dalamnya sudah
-mencakup tanggal yang baru masuk). Cakapan yang jujur: **saham** bisa ditarik
-ulang (endpoint IDX yang sama melayani tanggal lampau), **close resmi indeks
-tidak** — satu‑satunya sumbernya `GetIndexList` live, jadi `serve` hanya
-melaporkan tanggal yang belum punya close indeks saat startup. Kalau itu perlu,
-jalur yang tersedia hanya backfill Yahoo (`python -m scripts.backfill_index_eod
---days 90`, provenance `Yahoo`). Dikunci `tests/test_backfill_hari.py`.
-
-Job `_job_index_eod_close` sengaja **tidak menulis apa pun sebelum 16:00 WIB**
-(`_boleh_tulis_close_index`). Dulu pra‑buka 08:45 & close Sesi I 12:00 ikut
-memanggilnya, dan `backfill_index_eod_idx` menstempel barisnya
-`captured_at = hari ini 16:00` — satu‑satunya jam yang dihitung sebagai close
-oleh `_eod_fresh_for` & `check_eod_health`, sekaligus baris terbaru yang dibaca
-dashboard (`order by captured_at desc`). Nilai pra‑buka/tengah hari pun tampil
-sebagai "IHSG hari ini" dan mengalahkan snapshot polling sepanjang sisa sesi.
-Sebelum close, biarkan snapshot polling yang isinya benar‑benar segar.
-
-**Runbook — setelah `idx serve` mati lebih lama dari `IDX_BACKFILL_DAYS`**
-(default 21 hari bursa): (1) `python -m scripts.check_eod_gaps --dry-run`
-untuk melihat lubang, (2) `python -m scripts.check_eod_gaps` untuk menariknya
-(jeda 4 s, backoff sabar), (3) `python -m scripts.repair_foreign_flow
---start-date … --end-date …` kalau cakupan kolom ikut timpang, (4) verifikasi
-lewat `idx health`.
-
-### API Berita
-| Endpoint | Fungsi |
+| Tugas | Jadwal |
 |---|---|
-| `GET /api/news/latest?limit=7` | Judul terbaru Stockbit Snips, urut `published_at` desc |
-| `GET /api/market/narration` | **Dihapus** (404) |
+| Harga indeks dan watchlist | Setiap 60 detik saat sesi bursa |
+| Refresh pra-buka | Senin?Jumat 08:50 |
+| Refresh sesi I | Senin?Kamis 12:00, Jumat 11:30 |
+| Refresh penutupan | Senin?Jumat 16:10 |
+| Pemeriksaan dan pengisian harga yang tertinggal | Saat startup dan setiap jam 16:30?20:30 pada hari bursa |
+| Pemeriksaan kesegaran EOD | Senin?Jumat 17:45 |
+| Refresh akhir pekan | 08:45 dan 16:00 |
 
----
+Sapuan harga per emiten berjalan jika `IDX_LIVE_TOP` diatur di atas nol.
+Impor fundamental bulanan tetap dijalankan terpisah.
 
 ## CLI Commands
 ```powershell

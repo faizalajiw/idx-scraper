@@ -81,9 +81,7 @@ def _backfill_hari_lampau(
       hanya bisa ditambal manual — lihat catatan di README. ``lapor_lubang_index``
       menyalakan satu baris laporan untuk itu (dipakai jalur startup saja supaya
       log sore tidak berisik).
-    - **Menu turunan** (regime, jejak sinyal, rekomendasi, broker) disegarkan
-      sekali di akhir kalau ada yang ditarik; jendela langganan mereka 1 bulan,
-      jadi tanggal yang baru masuk ikut terhitung.
+    - **Cache analitik** dikosongkan jika data harga berhasil ditambahkan.
 
     Biaya saat tidak ada lubang: satu query DB per tanggal (≈ nol). Tanggal yang
     IDX balas 0 baris tidak diingat-ingat — cek berikutnya boleh mencoba lagi,

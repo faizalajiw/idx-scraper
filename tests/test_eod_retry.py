@@ -95,35 +95,22 @@ def test_job_eod_full_mengembalikan_jumlah(monkeypatch):
     assert cli._job_eod_full(_Client(), _Storage()) == 3
 
 
-def _stub_pipeline(monkeypatch, panggilan: dict, hasil_eod: int, hasil_broker: int) -> None:
+def _stub_pipeline(monkeypatch, panggilan: dict, hasil_eod: int) -> None:
     """Ganti seluruh efek samping ``_job_pipeline_refresh`` dengan pencatat."""
 
     def stub_eod(client, storage) -> int:
         panggilan["eod"] = panggilan.get("eod", 0) + 1
         return hasil_eod
 
-    def broker() -> int:
-        panggilan["broker"] = panggilan.get("broker", 0) + 1
-        return hasil_broker
-
     monkeypatch.setattr(eod, "_job_eod_full", stub_eod)
-    monkeypatch.setattr(eod, "_job_broker_eod", broker)
-    for nama in (
-        "_job_index_eod_close",
-        "_job_regime_daily",
-        "_job_signal_log",
-        "_job_recommendations",
-        "_clear_api_cache",
-        "run_smart_money_alerts",
-        "run_recommendation_alerts",
-    ):
-        monkeypatch.setattr(eod, nama, lambda *a, **k: 0, raising=False)
+    monkeypatch.setattr(eod, "_job_index_eod_close", lambda: None)
+    monkeypatch.setattr(eod, "_clear_api_cache", lambda: None)
 
 
-def test_pipeline_mengulang_kedua_langkah_idx(monkeypatch, sleeps):
-    """Dua langkah yang gagal 15 Okt harus lewat jalur percobaan ulang."""
+def test_pipeline_mengulang_pengambilan_eod(monkeypatch, sleeps):
+    """Pengambilan EOD yang gagal harus dicoba ulang."""
     panggilan: dict = {}
-    _stub_pipeline(monkeypatch, panggilan, hasil_eod=0, hasil_broker=0)
+    _stub_pipeline(monkeypatch, panggilan, hasil_eod=0)
     # Retry penuh hanya berlaku sesudah close, sedangkan suite bisa dijalankan
     # jam berapa saja -> percobaan dipatok supaya tes tidak tergantung jam.
     monkeypatch.setattr(eod, "_retry_percobaan", lambda: len(cli._EOD_RETRY_DELAYS) + 1)
@@ -132,24 +119,22 @@ def test_pipeline_mengulang_kedua_langkah_idx(monkeypatch, sleeps):
 
     percobaan = len(cli._EOD_RETRY_DELAYS) + 1
     assert panggilan["eod"] == percobaan
-    assert panggilan["broker"] == percobaan
 
 
 def test_pipeline_sebelum_close_tidak_mengulang(monkeypatch, sleeps):
     """Sebelum close EOD pasar belum terbit -> percobaan ulang dimatikan.
 
     ``refresh_s1`` 12:00 mencoba EOD pasar tiap hari dan selalu 0 baris (data
-    belum ada). Kalau retry ikut jalan di sana, tiap hari dua langkah x tiga
+    belum ada). Kalau retry ikut jalan di sana, tiap hari tiga
     percobaan = menit terbuang plus beban IDX tanpa satu pun hasil.
     """
     panggilan: dict = {}
-    _stub_pipeline(monkeypatch, panggilan, hasil_eod=0, hasil_broker=0)
+    _stub_pipeline(monkeypatch, panggilan, hasil_eod=0)
     monkeypatch.setattr(eod, "_retry_percobaan", lambda: 1)
 
     cli._job_pipeline_refresh(object(), object(), label="tes", do_eod=True)
 
     assert panggilan["eod"] == 1
-    assert panggilan["broker"] == 1
     assert sleeps == []
 
 
@@ -229,7 +214,7 @@ def test_kunci_dilepas_setelah_pipeline(monkeypatch):
 def test_pipeline_tanpa_eod_tidak_menyentuh_idx(monkeypatch, sleeps):
     """Pra-buka & akhir pekan (``do_eod=False``) tidak boleh memicu EOD."""
     panggilan: dict = {}
-    _stub_pipeline(monkeypatch, panggilan, hasil_eod=963, hasil_broker=88)
+    _stub_pipeline(monkeypatch, panggilan, hasil_eod=963)
     monkeypatch.setattr(eod, "_retry_percobaan", lambda: 1)
 
     cli._job_pipeline_refresh(object(), object(), label="tes", do_eod=False)

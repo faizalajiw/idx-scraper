@@ -9,7 +9,7 @@ from datetime import date, datetime
 
 import dotenv
 
-from .alerts import _is_market_hours, run_recommendation_alerts, run_smart_money_alerts
+from .alerts import _is_market_hours
 from .fetch import (
     WIB,
     _parse_watchlist,
@@ -19,7 +19,6 @@ from .fetch import (
     seed_historical_data,
     show_signals,
 )
-from .jobs import _job_broker_eod, _job_recommendations, _job_regime_daily, _job_signal_log
 
 dotenv.load_dotenv()
 
@@ -221,17 +220,7 @@ def _job_pipeline_refresh(client: IDXClient, storage, *, label: str, do_eod: boo
 
 
 def _pipeline_refresh_body(client: IDXClient, storage, *, label: str, do_eod: bool) -> None:
-    """Inti satu siklus refresh (tanpa kunci lintas-job).
-
-    ``do_eod`` True hanya di close sesi hari bursa (ada data EOD pasar hari ini);
-    pra-buka & akhir pekan cukup recompute + koreksi IHSG dari Yahoo + clear
-    cache. Semua sub-job idempoten & dibungkus try/except supaya satu gagal
-    tidak menghentikan yang lain. Sengaja TIDAK dijaga _is_market_hours().
-
-    Dua langkah yang bergantung pada endpoint berat IDX (EOD saham, broker
-    summary) diberi percobaan ulang lewat ``_retry_step``; sisanya DB murni.
-    Percobaan ulang dimatikan sebelum tenggat EOD - lihat ``_retry_percobaan``.
-    """
+    """Segarkan data harga, penutupan indeks, dan cache analitik."""
     say(f"[{datetime.now(WIB).isoformat()}] pipeline refresh — {label}")
     percobaan = _retry_percobaan()
     if do_eod:
@@ -240,34 +229,11 @@ def _pipeline_refresh_body(client: IDXClient, storage, *, label: str, do_eod: bo
             lambda: _job_eod_full(client, storage),
             percobaan=percobaan,
         )
-    for name, fn in (
-        ("index EOD close", _job_index_eod_close),
-        ("regime harian", _job_regime_daily),
-        ("jejak sinyal", _job_signal_log),
-        ("rekomendasi", _job_recommendations),
-    ):
-        try:
-            fn()
-        except Exception as e:
-            say(f"[err] refresh {name}: {e}", err=True)
-    _retry_step("broker summary", _job_broker_eod, percobaan=percobaan)
+    try:
+        _job_index_eod_close()
+    except Exception as e:
+        say(f"[err] refresh index EOD close: {e}", err=True)
     _clear_api_cache()
-    # Alert jejak smart money: verdict jendela 10 sesi baru berubah sekarang
-    # (ada data EOD baru), jadi ini titik yang tepat untuk cek transisi +
-    # kirim Telegram. Dibungkus try/except — gagal tak menghentikan refresh.
-    if do_eod:
-        try:
-            n_sm = run_smart_money_alerts(_parse_watchlist(os.getenv("IDX_WATCHLIST")))
-            if n_sm:
-                say(f"[alerts] jejak smart money: {n_sm} transisi terkirim")
-        except Exception as e:
-            say(f"[err] refresh alert smart money: {e}", err=True)
-        try:
-            n_rec = run_recommendation_alerts()
-            if n_rec:
-                say(f"[alerts] kandidat beli grade A: {n_rec} terkirim")
-        except Exception as e:
-            say(f"[err] refresh alert rekomendasi: {e}", err=True)
 
 
 def _ingest_eod_research(rows) -> None:

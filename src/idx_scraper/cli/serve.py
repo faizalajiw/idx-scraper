@@ -10,17 +10,13 @@ import dotenv
 
 from .alerts import (
     _is_market_hours,
-    _job_alerts,
     _job_health_eod,
     _job_indices,
-    _job_news_refresh,
     _job_watchlist,
 )
 from .backfill import _BACKFILL_HARI, _eod_catchup, _job_eod_fallback
 from .eod import _job_pipeline_refresh
 from .fetch import WIB, _parse_watchlist, show_signals
-from .jobs import _job_monthly_ic, _job_ownership, _next_weekday_at
-from .journal import _job_journal_claims, _job_journal_outcomes, _job_journal_reminder
 
 dotenv.load_dotenv()
 
@@ -32,9 +28,6 @@ from ..client import (
 )
 from ..live_capture import LiveCapture
 from ..logging_setup import say
-from ..notify import (
-    TelegramNotifier,
-)
 from ..source_state import (
     SOURCE_IDX,
     current_source,
@@ -114,29 +107,6 @@ def cmd_serve(args) -> None:
             id="wl",
         )
 
-    # ------------------------------------------------------------------
-    # Refresh pipeline 8 menu (Narasi/Screener/Valuasi/Hold Check/Jejak
-    # Sinyal/Foreign Flow/Sentimen/Sektor) pada jadwal WIB yang diminta.
-    # Semua job ini SENGAJA bypass _is_market_hours() dan clear cache API.
-    #   - Sen-Jum 08:50  pra-pembukaan (waktu input) -> recompute + clear cache
-    #   - Sen-Kam 12:00  close Sesi I  -> EOD + recompute
-    #   - Jum     11:30  close Sesi I  -> EOD + recompute
-    #   - Sen-Jum 16:10  close Sesi II -> EOD + recompute (offset utk Yahoo)
-    #   - Sab-Min 08:45 & 16:00        -> recompute + clear cache (tanpa EOD)
-    #
-    # URUTAN SORE — satu arah, tidak ada dua job yang hidup bersamaan:
-    #   16:10 refresh_s2    rantai EOD (terukur 4,6 menit; retry maks +4 menit)
-    #   16:30 eod_fallback  jaring kedua EOD; keluar ~1 detik kalau 16:10 berhasil;
-    #                       slot 17:30 adalah yang pertama di belakang jendela
-    #                       terbit IDX (ringkasan per saham terukur 17:13-17:16)
-    #   16:50 daily_ic      evaluasi IC (DB murni)
-    #   17:00 ownership     buka klien IDX sendiri (Senin) — 50 menit dari 16:10
-    #   17:45 health_eod    alarm — SELALU setelah fallback DAN setelah tenggat 17:30
-    #   17:55 journal       tulis klaim (diulang tiap jam), isi hasil 18:10,
-    #                       pengingat 19:20
-    # Pipeline yang saling menimpa dilewati lewat kunci `_PIPELINE_BUSY`, jadi
-    # rantai yang molor tidak bisa bertemu job berikutnya secara bersamaan.
-    # ------------------------------------------------------------------
     def _refresh(label: str, do_eod: bool):
         return {
             "func": _job_pipeline_refresh,
@@ -151,14 +121,6 @@ def cmd_serve(args) -> None:
             "misfire_grace_time": 7200,
             "coalesce": True,
         }
-
-    # Berita Snips 24/7 (tanpa gate jam bursa). Interval default 15 menit.
-    scheduler.add_job(
-        _job_news_refresh,
-        "interval",
-        seconds=int(os.getenv("NEWS_INTERVAL", "900")),
-        id="news_refresh",
-    )
 
     # Pra-pembukaan Sen-Jum 08:50 - recompute + clear cache (belum ada EOD baru).
     # 08:50, bukan 08:45: task Windows (IDX-Serve/API/Web) menyalakan serve 08:45.
@@ -258,87 +220,10 @@ def cmd_serve(args) -> None:
         minute=0,
         id="refresh_weekend_pm",
     )
-    # IC analysis HARIAN — 16:50 WIB, di ujung urutan sore. Sebelumnya bulanan
-    # (tanggal 1); karena panel flow baru bertambah tiap hari dan gate IC tinggal
-    # menunggu sampel memadai, evaluasi harian memastikan faktor aliran langsung
-    # terpakai begitu lolos gate — bobot composite hold-check otomatis mengikuti.
-    # Murni DB, tapi tetap ditaruh setelah rantai EOD supaya sore hari tidak ada
-    # dua job yang hidup bersamaan sama sekali.
-    scheduler.add_job(
-        _job_monthly_ic,
-        "cron",
-        day_of_week="mon-fri",
-        hour=16,
-        minute=50,
-        id="daily_ic",
-    )
-    # Buku klaim (P6) — ditulis SESUDAH sinyal/IC selesai dan SEBELUM hasilnya
-    # diketahui; itu seluruh gunanya. Diulang tiap jam 17:55-21:55 seperti
-    # `eod_fallback`: kalau data sesi belum masuk ia mencatat penolakannya dan
-    # mencoba lagi jam berikutnya, dan kalau klaimnya sudah ada ia tidak menulis
-    # apa-apa (kunci code+tanggal+aturan). Tidak ada jalur yang menimpa.
-    # 17:55, bukan lagi 17:05: EOD sesi hari ini baru masuk lewat jaring kedua
-    # 17:30, jadi tulisan 17:05 selalu menganggap sesi kemarin — lalu pengingat
-    # 17:50 menemukan sesi hari ini bisu dan mengirim alarm palsu tiap hari bursa.
-    scheduler.add_job(
-        _job_journal_claims,
-        "cron",
-        day_of_week="mon-fri",
-        hour="17-21",
-        minute=55,
-        id="journal_claims",
-        misfire_grace_time=7200,
-        coalesce=True,
-    )
-    # Isi hasil 18:10: mengukur klaim yang horizonnya sudah berjalan. Perpindahan
-    # status tidak pernah dibatalkan, jadi job ini boleh jalan berkali-kali.
-    # Menit :55, :10, dan :20 — tiap :30 ditempati `eod_fallback` dan :45 alarm
-    # EOD; dua job cron di menit yang sama adalah pola yang dilarang di jadwal ini.
-    scheduler.add_job(
-        _job_journal_outcomes,
-        "cron",
-        day_of_week="mon-fri",
-        hour=18,
-        minute=10,
-        id="journal_outcomes",
-        misfire_grace_time=7200,
-        coalesce=True,
-    )
-    # Pengingat 19:20: klaim yang levelnya tersentuh, ATAU alarm kalau sesi ini
-    # tidak melahirkan klaim DAN tidak mencatat penolakan apa pun (job yang gagal
-    # tanpa bersuara justru yang paling perlu terdengar). Setelah DUA kesempatan
-    # tulis (17:55 dan 18:55), bukan setelah satu: sesi yang datanya baru masuk
-    # sore tetap sempat direkam sebelum pengingat ini memvonisnya "bisu".
-    scheduler.add_job(
-        _job_journal_reminder,
-        "cron",
-        day_of_week="mon-fri",
-        hour=19,
-        minute=20,
-        id="journal_reminder",
-        misfire_grace_time=7200,
-        coalesce=True,
-    )
-    # Snapshot pemegang saham — Senin 17:00 WIB. Job ini membuka klien IDX
-    # sendiri, jadi jaraknya ke refresh_s2 (16:10) dijaga lebar: kalau IDX
-    # menolak jalur HTTP dan transport jatuh ke Chrome, dua klien bersamaan akan
-    # berebut profil yang sama dan KEDUANYA gagal ("Opening in existing browser
-    # session"). Rantai 16:10 selesai ~16:15 (terpanjang ~16:22 dengan retry),
-    # jadi 17:00 menyisakan ~38 menit — bukan lagi batas tipis 15 menit.
-    # Interval 1 minggu dengan start_date Senin berikutnya; dengan begitu tetap
-    # ada satu run saat boot tanpa menunggu cron harian.
-    scheduler.add_job(
-        _job_ownership,
-        "interval",
-        weeks=1,
-        start_date=_next_weekday_at(0, 17, 0),
-        id="ownership_weekly",
-        replace_existing=True,
-    )
     # Live per-emiten capture — GetStockSummary whole-market is EOD-only, so the
     # live feed is polled one code at a time. Runs as a rolling background sweep
     # that self-gates on market hours and the IDX source.
-    live_top = int(os.getenv("IDX_LIVE_TOP", "60"))
+    live_top = int(os.getenv("IDX_LIVE_TOP", "0"))
     live_delay_ms = int(os.getenv("IDX_LIVE_DELAY_MS", "2000"))
     live_capture = LiveCapture(
         client,
@@ -352,20 +237,6 @@ def cmd_serve(args) -> None:
     else:
         say("live capture OFF (IDX_LIVE_TOP=0)")
 
-    # Telegram alert loop (hanya kalau env Telegram diisi)
-    alert_interval = int(os.getenv("IDX_ALERT_INTERVAL", "300"))
-    if TelegramNotifier().enabled:
-        scheduler.add_job(
-            _job_alerts,
-            "interval",
-            seconds=alert_interval,
-            args=[storage, watchlist],
-            id="alerts",
-        )
-        say(f"telegram alerts (sinyal + aturan pantauan) every {alert_interval}s")
-    else:
-        say("telegram alerts OFF (TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID belum diisi)")
-
     say(f"serving — index every {idx_interval}s, watchlist every {wl_interval}s")
     say(f"watchlist: {watchlist[:10]}...")
     say(
@@ -373,17 +244,13 @@ def cmd_serve(args) -> None:
         f"probe tiap {int(os.getenv('IDX_PROBE_INTERVAL', '900'))}s)"
     )
     say(
-        "refresh pipeline 8 menu - Sen-Jum 08:50, Sen-Kam 12:00 / Jum 11:30, "
+        "refresh harga dan cache - Sen-Jum 08:50, Sen-Kam 12:00 / Jum 11:30, "
         "Sen-Jum 16:10; akhir pekan 08:45 & 16:00 (recompute+clear cache)"
     )
     say(
         "jaring EOD sore — 16:30, diulang tiap jam sampai 20:30 (keluar cepat "
         "kalau EOD hari ini sudah lengkap); "
-        "health EOD 17:45; IC 16:50; ownership Senin 17:00"
-    )
-    say(
-        "buku klaim lapis 4 — tulis 17:55 lalu tiap jam sampai 21:55 (idempoten), "
-        "isi hasil 18:10, pengingat 19:20; gerbang penahan punya sebab sendiri"
+        "health EOD 17:45"
     )
     say(
         f"catchup EOD — hari ini (startup + jaring sore) dan {_BACKFILL_HARI} hari "

@@ -56,13 +56,6 @@ class _StubLiveCapture:
         pass
 
 
-class _StubNotifier:
-    enabled = False
-
-    def send_message(self, *args, **kwargs) -> None:  # pragma: no cover
-        pass
-
-
 @pytest.fixture()
 def jobs(monkeypatch) -> list[dict]:
     """Jalankan ``cmd_serve`` dengan semua efek samping distub."""
@@ -79,7 +72,6 @@ def jobs(monkeypatch) -> list[dict]:
     monkeypatch.setattr(serve, "get_storage_from_env", lambda: _StubStorage())
     monkeypatch.setattr(serve, "show_signals", lambda *a, **k: None)
     monkeypatch.setattr(serve, "LiveCapture", _StubLiveCapture)
-    monkeypatch.setattr(serve, "TelegramNotifier", _StubNotifier)
     # Startup catchup juga jalan di sini: paksa "sudah lengkap" supaya tes tidak
     # pernah menyentuh DB dan tidak tergantung jam berapa suite dijalankan.
     monkeypatch.setattr(backfill, "_eod_fresh_for", lambda day: (True, True))
@@ -147,10 +139,6 @@ def test_jadwal_cron_lengkap(jobs):
         "refresh_s2": ("mon-fri", 16, 10),
         "eod_fallback": ("mon-fri", "16-20", 30),
         "health_eod": ("mon-fri", 17, 45),
-        "daily_ic": ("mon-fri", 16, 50),
-        "journal_claims": ("mon-fri", "17-21", 55),
-        "journal_outcomes": ("mon-fri", 18, 10),
-        "journal_reminder": ("mon-fri", 19, 20),
         "refresh_weekend_am": ("sat,sun", 8, 45),
         "refresh_weekend_pm": ("sat,sun", 16, 0),
     }
@@ -242,32 +230,10 @@ def test_alarm_health_menyusul_setelah_mesin_bangun(jobs):
     assert j["coalesce"] is True
 
 
-def test_buku_klaim_sesudah_jendela_terbit(jobs):
-    """Tulis klaim bergerak ke belakang jendela terbit, bukan lagi 17:05.
-
-    Job 17:05 (jadwal lama) selalu menulis sesi *kemarin* - EOD sesi hari ini
-    baru masuk lewat jaring kedua 17:30 - lalu pengingat 17:50 menemukan sesi
-    hari ini bisu dan mengirim "ada job yang gagal tanpa bersuara" tiap hari
-    bursa. Ketiganya digeser: tulis setelah tenggat, isi hasil setelah tulis,
-    dan pengingat hanya setelah dua kesempatan tulis.
-    """
-    cron = _cron(jobs)
-    tenggat = health.EOD_DEADLINE_HOUR * 60 + health.EOD_DEADLINE_MINUTE
-    tulis = _menit(cron["journal_claims"][1], cron["journal_claims"][2])
-    hasil = _menit(cron["journal_outcomes"][1], cron["journal_outcomes"][2])
-    ingat = _menit(cron["journal_reminder"][1], cron["journal_reminder"][2])
-    assert tulis > tenggat
-    assert hasil > tulis
-    slot_tulis = sorted(
-        jam * 60 + cron["journal_claims"][2] for jam in _jam_aktif(cron["journal_claims"][1])
-    )
-    assert len([s for s in slot_tulis if s < ingat]) >= 2
-
-
 def test_tidak_ada_job_cron_bertabrakan(jobs):
     """Dua job cron tidak boleh jatuh di menit yang sama pada hari yang sama.
 
-    Job interval (``idx``/``wl``/``news_refresh``) memang hidup terus dan tidak
+    Job interval (``idx``/``wl``) memang hidup terus dan tidak
     bisa dihindari; yang dijaga di sini adalah slot berat. Slot yang bertabrakan
     berarti dua klien IDX berebut sumber yang sama — dan kalau transport jatuh
     ke Chrome, berebut profil yang sama — penyebab klasik EOD 0 baris.
@@ -287,32 +253,7 @@ def test_job_interval_inti_terdaftar(jobs):
     interval = {j["id"]: j.get("seconds") for j in jobs if j.get("trigger") == "interval"}
     assert interval["idx"] == 60
     assert interval["wl"] == 60
-    assert interval["news_refresh"] == 900
-    # Telegram OFF (stub) -> job alert sengaja tidak didaftarkan.
-    assert "alerts" not in interval
-
-
-def test_snapshot_ownership_senin_sore(jobs):
-    ownership = next(j for j in jobs if j["id"] == "ownership_weekly")
-    assert ownership["weeks"] == 1
-    assert ownership["start_date"].weekday() == 0  # Senin
-    assert (ownership["start_date"].hour, ownership["start_date"].minute) == (17, 0)
-
-
-def test_ownership_berjarak_lebar_dari_rantai_eod(jobs):
-    """``ownership`` membuka klien IDX sendiri — beri jarak dari ``refresh_s2``.
-
-    ``daily_ic`` dan ``health_eod`` murni DB (tidak menyentuh IDX), jadi boleh
-    berdekatan. ``ownership`` tidak: kalau IDX menolak jalur HTTP dan transport
-    jatuh ke Chrome, dua klien bersamaan berebut profil yang sama dan keduanya
-    gagal. Rantai 16:10 terukur ~4,6 menit dan bisa molor ke ~12 menit lewat
-    retry, jadi jaraknya dijaga >=30 menit (17:00 = 50 menit).
-    """
-    cron = _cron(jobs)
-    eod_start = _menit(cron["refresh_s2"][1], cron["refresh_s2"][2])
-    ownership = next(j for j in jobs if j["id"] == "ownership_weekly")
-    own_start = _menit(ownership["start_date"].hour, ownership["start_date"].minute)
-    assert own_start - eod_start >= 30
+    assert set(interval) == {"idx", "wl"}
 
 
 def test_pra_buka_sesudah_launcher_dan_sebelum_open(jobs):
