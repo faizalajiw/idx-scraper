@@ -50,11 +50,18 @@ def _swing(bars: list[PriceBar], lookback: int) -> tuple[PriceBar, PriceBar] | N
     lows: list[int] = []
     highs: list[int] = []
     for i in range(SWING_SIDE, len(bars) - SWING_SIDE):
-        left = bars[i - SWING_SIDE : i]
-        right = bars[i + 1 : i + SWING_SIDE + 1]
-        if bars[i].low <= min(b.low for b in left) and bars[i].low < min(b.low for b in right):
+        bar = bars[i]
+        if (
+            bar.low < bars[i + 1].low
+            and all(bar.low < bars[j].low for j in range(i + 2, i + SWING_SIDE + 1))
+            and all(bar.low <= bars[j].low for j in range(i - SWING_SIDE, i))
+        ):
             lows.append(i)
-        if bars[i].high >= max(b.high for b in left) and bars[i].high > max(b.high for b in right):
+        if (
+            bar.high > bars[i + 1].high
+            and all(bar.high > bars[j].high for j in range(i + 2, i + SWING_SIDE + 1))
+            and all(bar.high >= bars[j].high for j in range(i - SWING_SIDE, i))
+        ):
             highs.append(i)
     if not highs:
         return None
