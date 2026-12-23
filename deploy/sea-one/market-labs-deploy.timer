@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Market Labs main branches for a release
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=15s
+Unit=market-labs-deploy.service
+
+[Install]
+WantedBy=timers.target

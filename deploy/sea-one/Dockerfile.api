@@ -1,0 +1,11 @@
+FROM python:3.11-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY --chown=1000:1000 sql ./sql
+RUN pip install --no-cache-dir '.[api]' && useradd --create-home --uid 1000 marketlabs
+COPY --chown=1000:1000 scripts/snapshot_cone_p10.py ./scripts/snapshot_cone_p10.py
+COPY --chown=1000:1000 deploy_eod.py ./
+USER 1000:1000
+CMD ["python", "-m", "uvicorn", "idx_scraper.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,80 @@
+name: market-labs
+
+x-backend: &backend
+  image: market-labs-api:${API_TAG:?}
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgresql://marketlabs:${MARKET_LABS_DB_PASSWORD:?}@db:5432/market_labs
+    IDX_STORAGE: postgres
+    IDX_TRANSPORT: http
+    # Cloudflare IDX menolak fingerprint Chrome dari IP datacenter VPS; firefox133 lolos (diuji 23 Des 2026).
+    IDX_IMPERSONATE: firefox133
+    IDX_ENV_FILE: /app/state/watchlist.env
+    IDX_HOLIDAYS: ${IDX_HOLIDAYS:-}
+    IDX_API_BASE: http://api:8000
+    TZ: Asia/Jakarta
+  depends_on:
+    db:
+      condition: service_healthy
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: market_labs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      MARKET_LABS_DB_PASSWORD: ${MARKET_LABS_DB_PASSWORD:?}
+      TZ: Asia/Jakarta
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./init-db.sh:/docker-entrypoint-initdb.d/10-market-labs.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "market_labs"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *backend
+    volumes:
+      - ./state:/app/state
+    build:
+      context: ${MARKET_LABS_API_CONTEXT:-./api}
+      dockerfile: ../Dockerfile.api
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 7s
+      retries: 8
+      start_period: 30s
+
+  web:
+    image: market-labs-web:${WEB_TAG:?}
+    build:
+      context: ${MARKET_LABS_WEB_CONTEXT:-./web}
+      dockerfile: ../Dockerfile.web
+      additional_contexts:
+        deployment: ./web-config
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${MARKET_LABS_BIND_IP:?}:${MARKET_LABS_PORT:-3080}:8080"
+
+  eod:
+    <<: *backend
+    command: ["python", "/app/deploy_eod.py"]
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ./snapshots:/app/data/cone-p10
+
+volumes:
+  postgres:
