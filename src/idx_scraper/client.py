@@ -147,11 +147,15 @@ class IDXClient:
 
     # --- EOD stock summary ---
 
-    def fetch_stock_summary(self, date: str) -> list[EodStockRow]:
+    def fetch_stock_summary(self, date: str, *, require_source_date: bool = False) -> list[EodStockRow]:
         """EOD OHLC for all tickers on a given date (YYYYMMDD)."""
         raw = self._get_json(f"/primary/TradingSummary/GetStockSummary?date={date}")
         if not isinstance(raw, dict) or not isinstance(raw.get("data"), list):
             return []
+        if require_source_date and any(
+            str(item.get("Date", ""))[:10].replace("-", "") != date for item in raw["data"]
+        ):
+            raise ValueError("Stock summary source session differs from requested session")
         now = datetime.now(WIB)
         results: list[EodStockRow] = []
         for item in raw["data"]:

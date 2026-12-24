@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from math import isfinite, prod
 from statistics import median
 from typing import NamedTuple
@@ -12,9 +12,10 @@ from psycopg.rows import tuple_row
 
 from ...coerce import as_float
 from ...fundamentals import SOURCE_URL
+from ...timeutil import WIB
 from ..cache import research_cache_once
 from ..database import get_cursor
-from ..schemas.value_screen import ResearchStock, ValueScreenResponse, ValueScreenRow
+from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResponse, ValueScreenRow
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 
 PRICE_LOOKBACK = timedelta(days=180)
@@ -352,9 +353,14 @@ def get_value_screen(lookback: int = 90, band: str = "61.8-78.6") -> ValueScreen
     if day - period > SNAPSHOT_MAX_AGE:
         return _empty(day, period)
     key = f"value-screen:{day}:{period}:{snapshot['imported_at'].isoformat()}"
-    return research_cache_once(
+    result = research_cache_once(
         f"{key}:{lookback}:{band}", lambda: _screen(day, period, lookback, band)
     ) or _empty(day, period)
+    from ...intraday_latest import read_latest
+    intraday = read_latest() if day < datetime.now(WIB).date() else {}
+    return result.model_copy(
+        update={"intraday": {code: IntradayQuote(**quote) for code, quote in intraday.items()}}
+    )
 
 
 def chart_research(code, day, horizon):

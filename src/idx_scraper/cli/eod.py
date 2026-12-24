@@ -243,13 +243,16 @@ def _ingest_eod_research(rows) -> None:
     """
     import json
 
+    from psycopg.types.json import Jsonb
+
     from ..market_segment import ensure_table
 
     dsn = db.dsn()
     if not dsn:
         return
     inserted = quarantined = 0
-    with db.connect() as conn, conn.cursor() as cur:
+    with db.connect(autocommit=False) as conn, conn.cursor() as cur:
+        cur.execute("select pg_advisory_xact_lock(682401226)")
         # Kolom nr_* (pasar non-reguler) harus ada sebelum insert bawah; DDL
         # idempoten + no-op kalau sudah ada, jadi aman dijalankan tiap EOD.
         ensure_table(cur)
@@ -259,12 +262,29 @@ def _ingest_eod_research(rows) -> None:
             if prev_close is None and r.close is not None and r.change is not None:
                 prev_close = r.close - r.change
 
+            payload = dict(code=r.code, trade_date=trade_date.isoformat(), source=r.source,
+                           open=r.open or None, high=r.high or None, low=r.low or None,
+                           close=r.close, prev_close=prev_close, volume=r.volume, value=r.value,
+                           frequency=r.frequency, name=r.name, foreign_buy=r.foreign_buy,
+                           foreign_sell=r.foreign_sell, foreign_net=r.foreign_net,
+                           nr_volume=r.non_regular_volume, nr_value=r.non_regular_value,
+                           nr_freq=r.non_regular_frequency)
+            cur.execute("select 1 from research.raw_eod r where code=%s and trade_date=%s "
+                        "and to_jsonb(r) @> %s limit 1", (r.code, trade_date, Jsonb(payload)))
+            if cur.fetchone():
+                continue
+
             reason = cur.execute(
                 "select research.eod_reject_reason("
                 "%s::numeric,%s::numeric,%s::numeric,%s::numeric,%s::bigint)",
                 (r.open, r.high, r.low, r.close, r.volume),
             ).fetchone()[0]
             if reason is not None:
+                cur.execute('select 1 from research.quarantine_eod where code=%s and trade_date=%s '
+                            "and (payload::jsonb - 'captured_at')=%s limit 1",
+                            (r.code, trade_date, Jsonb(r.model_dump(mode='json', exclude={'captured_at'}))))
+                if cur.fetchone():
+                    continue
                 cur.execute(
                     """insert into research.quarantine_eod (code, trade_date, payload, reason)
                        values (%s, %s, %s, %s)""",

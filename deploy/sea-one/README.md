@@ -6,7 +6,13 @@ The deployment timer checks `main` in idx-scraper and idx-web every two minutes.
 
 Deployment configuration files in this directory are maintained separately from application releases. The current auto-deploy script reads its configuration from the VPS directory. Committing changes here records them in Git. It does not synchronize them to the VPS.
 
-The VPS closing scheduler runs at 17.45, 19.00, 21.30 and 22.45 WIB on weekdays, with the configured exchange calendar. It imports prices and the index, clears API caches, and records the five-session original and calibrated P10 snapshot after price coverage passes validation. Existing snapshots are retained.
+The VPS closing scheduler runs at 16.30, 17.00, 19.00 and 21.00 WIB on weekdays, with the configured exchange calendar. Its startup catch-up window begins at 16.30 and ends at 23.00 WIB. It imports prices and the index, clears API caches, and records the five-session original and calibrated P10 snapshot after price coverage passes validation. Existing snapshots are retained. The scheduler script is mounted read-only from `deploy_eod.py` on the VPS so container recreation uses the installed schedule.
+
+The intraday jobs run at 10.00, 11.30, 14.30 and 15.30 WIB on exchange days. Each job requests the market summary once and requires the source session date to match today, unique tickers, positive finite prices and at least 95% coverage of the latest closing universe. Accepted batches update `research.intraday_latest` in one transaction, with one primary-key row per ticker. Failed validation preserves the previous batch. The table is created on the first accepted collection. API reads are cached for 30 seconds and return an empty intraday map until that table exists.
+
+Screener shows the intraday price and collection time alongside the closing price. Collection time describes when Market Labs fetched the response. The source summary provides a session date, so freshness of individual trades during the session still requires verification against a live source. Snapshots older than 110 minutes are marked delayed. Previous-day intraday rows are excluded from the response.
+
+Closing retries check stocks, the official index and the immutable P10 snapshot separately. A complete closing requires both stock coverage and the index. Identical raw and quarantined payloads are skipped during retries. Deploy the backend and frontend changes together, then install the matching scheduler file on the VPS. Intraday source availability during exchange hours is an outstanding production verification.
 
 The Windows task `Market Labs Local Closing` is disabled. Its scripts are retained as a fallback. Running `install-local-closing.ps1` enables that fallback, so use it only when intentionally switching to local collection. The local task requires an interactive Windows login and SSH access through Tailscale.
 

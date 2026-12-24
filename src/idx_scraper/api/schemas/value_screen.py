@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -58,7 +58,15 @@ class ResearchStock(BaseModel):
     distance: float | None = None
 
 
+class IntradayQuote(BaseModel):
+    stale: bool = False
+    price: float
+    percent: float | None
+    captured_at: datetime
+
+
 class ValueScreenResponse(BaseModel):
+    intraday: dict[str, IntradayQuote] = Field(default_factory=dict)
     price_date: date | None
     fundamentals_date: date | None
     fundamentals_source: str
