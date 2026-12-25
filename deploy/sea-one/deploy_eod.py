@@ -1,5 +1,6 @@
 """Schedule latest intraday snapshots and closing jobs on exchange days."""
 
+import json
 from contextlib import closing
 from datetime import datetime, time, timedelta
 from math import isfinite
@@ -92,6 +93,12 @@ def _close_day(day):
     say(f"EOD {day}: stocks, index and P10 complete")
 
 
+def confluence_session():
+    from idx_scraper.jobs.confluence_monitor import run
+
+    say("Confluence " + json.dumps(run(), default=str))
+
+
 if __name__ == "__main__":
     scheduler = BlockingScheduler(timezone=WIB, executors={"default": ThreadPoolExecutor(1)})
     for hour, minute in [(16, 30), (17, 0), (19, 0), (21, 0)]:
@@ -101,6 +108,16 @@ if __name__ == "__main__":
     for hour, minute in [(10, 0), (11, 30), (14, 30), (15, 30)]:
         scheduler.add_job(
             capture_latest,
+            "cron",
+            day_of_week="mon-fri",
+            hour=hour,
+            minute=minute,
+            max_instances=1,
+            misfire_grace_time=300,
+        )
+    for hour, minute in [(21, 20), (22, 20)]:
+        scheduler.add_job(
+            confluence_session,
             "cron",
             day_of_week="mon-fri",
             hour=hour,
