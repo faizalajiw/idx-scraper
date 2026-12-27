@@ -91,6 +91,9 @@ def _close_day(day):
         if not (snapshot_cone_p10.OUTPUT / f"{day}.csv").exists():
             raise RuntimeError("P10 snapshot was not recorded")
     say(f"EOD {day}: stocks, index and P10 complete")
+    from idx_scraper.jobs.momentum_monitor import run
+
+    say("Momentum " + json.dumps(run(day), default=str))
 
 
 def confluence_session():
