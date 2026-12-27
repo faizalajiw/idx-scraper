@@ -32,7 +32,10 @@ def main() -> None:
             conn.execute(DDL.read_text(encoding="utf-8"))
         print("Skema histori laporan keuangan siap.")
     elif args.command == "import":
-        inserted, duplicates = import_filings(args.file.read_bytes())
+        try:
+            inserted, duplicates = import_filings(args.file.read_bytes())
+        except ValueError as exc:
+            parser.exit(1, f"{exc}\n")
         print(json.dumps({"inserted": inserted, "duplicates": duplicates}))
     else:
         rows = history(args.code, args.as_of or datetime.now(UTC), args.recorded_as_of)

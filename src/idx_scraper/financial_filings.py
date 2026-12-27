@@ -22,6 +22,7 @@ from .timeutil import WIB
 
 Metric = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 Amount = Annotated[Decimal, Field(max_digits=38, decimal_places=8, allow_inf_nan=False)]
+FIRST_PERIOD_END = date(2025, 1, 1)
 
 
 class Filing(BaseModel):
@@ -92,6 +93,8 @@ def import_filings(payload: bytes) -> tuple[int, int]:
     reports = TypeAdapter(list[Filing]).validate_json(payload)
     if not reports:
         raise ValueError("Berkas impor tidak berisi laporan")
+    if any(report.period_end < FIRST_PERIOD_END for report in reports):
+        raise ValueError(f"Impor hanya menerima periode yang berakhir mulai {FIRST_PERIOD_END}")
     inserted = 0
     with db.connect(autocommit=False) as conn, conn.cursor() as cur:
         cur.execute("select pg_advisory_xact_lock(hashtext('research.financial_filings'))")
@@ -160,7 +163,11 @@ def import_filings(payload: bytes) -> tuple[int, int]:
 
 
 def history(
-    code: str, public_as_of: datetime, recorded_as_of: datetime | None = None
+    code: str,
+    public_as_of: datetime,
+    recorded_as_of: datetime | None = None,
+    *,
+    period_end_from: date = FIRST_PERIOD_END,
 ) -> list[dict]:
     if public_as_of.utcoffset() is None or (
         recorded_as_of is not None and recorded_as_of.utcoffset() is None
@@ -176,7 +183,8 @@ def history(
                from research.financial_filings_as_of(
                    %s, %s, coalesce(%s::timestamptz, 'infinity')
                ) f
+               where f.period_end >= %s
                order by f.period_end desc, f.period_start desc, f.period_kind, f.scope""",
-            (code.strip().upper(), public_as_of, recorded_as_of),
+            (code.strip().upper(), public_as_of, recorded_as_of, period_end_from),
         ).fetchall()
     return rows

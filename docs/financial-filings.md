@@ -5,6 +5,10 @@ Database PostgreSQL menyimpan metadata dokumen di `research.financial_filings` d
 Laporan Q1, semester pertama, sembilan bulan, dan tahunan memakai periode fiskal yang dilaporkan.
 Angka arus kas dan laba rugi kumulatif disimpan sesuai dokumen.
 
+Halaman Fundamental, perintah `history`, dan impor baru mencakup laporan dengan akhir
+periode sejak 1 Januari 2025. Filter ini tidak menghapus arsip dari PostgreSQL.
+Jika satu berkas impor mencampur periode lama dan baru, impor ditolak sebelum ada perubahan.
+
 Sumber dokumen yang dituju adalah [Laporan Keuangan dan Tahunan IDX](https://www.idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan)
 atau publikasi resmi emiten. Importer menerima hasil normalisasi yang sudah diperiksa. Tabel
 `research.idx_fundamentals` tetap melayani snapshot rasio Screener.
