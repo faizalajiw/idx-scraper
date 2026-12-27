@@ -242,6 +242,7 @@ menambah autentikasi dan rate limit.
 | `/api/watchlist` | POST | Tambah kode ke watchlist. |
 | `/api/watchlist/{code}` | DELETE | Hapus kode dari watchlist. |
 | `/api/stocks/{code}/technical` | GET | Seri indikator teknikal untuk chart. |
+| `/api/stocks/{code}/fundamentals` | GET | Histori laporan keuangan dan dokumen sumber per emiten. |
 | `/api/foreign-flow` | GET | Arus asing se-pasar. |
 | `/api/smart-money/patterns` | GET | Papan pola jejak smart money. |
 | `/api/screener/value` | GET | Saham di bawah median valuasi industri yang tutup dalam zona pullback Fibonacci. |

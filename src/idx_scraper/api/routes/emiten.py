@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
+from typing import Annotated
 
-from fastapi import HTTPException, Query
+from fastapi import HTTPException, Path, Query
+from psycopg.errors import UndefinedFunction
 
-from idx_scraper import watchlist_store
+from idx_scraper import financial_filings, watchlist_store
 
 from .. import analytics, services
 from ..database import get_cursor
@@ -18,9 +20,20 @@ from ..schemas import (
     WatchlistRow,
     WatchlistUpdate,
 )
+from ..schemas.financial_filings import FinancialHistory
 from ._shared import Router, _resolve_codes, settings
 
 route = Router()
+
+
+@route.get("/api/stocks/{code}/fundamentals", response_model=FinancialHistory)
+def financial_history(code: Annotated[str, Path(pattern=r"^[A-Za-z0-9]{4}$")]) -> dict:
+    symbol = code.upper()
+    try:
+        filings = financial_filings.history(symbol, datetime.now(UTC))
+    except UndefinedFunction as exc:
+        raise HTTPException(status_code=503, detail="Histori laporan keuangan belum siap") from exc
+    return {"code": symbol, "filings": filings}
 
 
 @route.get("/api/search", response_model=list[StockSearchResult])

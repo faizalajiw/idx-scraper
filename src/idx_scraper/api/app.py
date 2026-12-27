@@ -75,6 +75,7 @@ emiten.route.register(
         "/api/watchlist",
         "/api/watchlist/{code}",
         "/api/stocks/{code}/technical",
+        "/api/stocks/{code}/fundamentals",
     },
 )
 aliran.route.register(app, paths={"/api/foreign-flow", "/api/smart-money/patterns"})
