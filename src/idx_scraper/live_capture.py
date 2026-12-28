@@ -20,6 +20,7 @@ from datetime import datetime
 from typing import Any
 
 from . import db
+from .intraday_latest import ensure_table
 from .logging_setup import say
 from .timeutil import WIB
 
@@ -138,7 +139,10 @@ class LiveCapture:
                     q = None
 
                 if q is not None and q.close is not None and q.close > 0:
-                    rows.append((code, datetime.now(WIB), q.close, q.volume, q.value))
+                    percent = (
+                        (q.close / q.previous - 1) * 100 if q.previous and q.previous > 0 else None
+                    )
+                    rows.append((code, datetime.now(WIB), q.close, percent, q.volume, q.value))
                     throttled = misses = 0
                 else:
                     if self._status() == 429:
@@ -163,7 +167,20 @@ class LiveCapture:
                     cur.executemany(
                         """insert into research.intraday_ticks (code, ts, last, volume, value)
                            values (%s, %s, %s, %s, %s) on conflict (code, ts) do nothing""",
-                        rows,
+                        [(r[0], r[1], r[2], r[4], r[5]) for r in rows],
+                    )
+                ensure_table(conn)
+                with conn.cursor() as cur:
+                    cur.executemany(
+                        """insert into research.intraday_latest
+                             (code, session, captured_at, price, percent, volume, value)
+                           values (%s, %s, %s, %s, %s, %s, %s)
+                           on conflict (code) do update set
+                             session=excluded.session, captured_at=excluded.captured_at,
+                             price=excluded.price, percent=excluded.percent,
+                             volume=excluded.volume, value=excluded.value
+                           where excluded.captured_at > intraday_latest.captured_at""",
+                        [(r[0], r[1].date(), r[1], r[2], r[3], r[4], r[5]) for r in rows],
                     )
 
         if throttled >= _THROTTLE_ABORT_RUN:

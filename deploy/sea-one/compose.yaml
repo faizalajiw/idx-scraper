@@ -12,6 +12,8 @@ x-backend: &backend
     IDX_ENV_FILE: /app/state/watchlist.env
     IDX_HOLIDAYS: ${IDX_HOLIDAYS:-}
     IDX_API_BASE: http://api:8000
+    # Live per-emiten sweep (GetStockSummary se-pasar EOD-only). 0 = mati.
+    IDX_LIVE_TOP: ${IDX_LIVE_TOP:-60}
     TZ: Asia/Jakarta
   depends_on:
     db:

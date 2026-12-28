@@ -14,7 +14,6 @@ from idx_scraper.api.database import get_cursor
 from idx_scraper.cli.eod import WIB, _clear_api_cache, _eod_fresh_for, _simpan_eod_hari
 from idx_scraper.client import IDXClient
 from idx_scraper.health import expected_trading_date
-from idx_scraper.intraday_latest import capture_latest
 from idx_scraper.jobs.backfill_index_eod_idx import backfill_index_eod_idx
 from idx_scraper.logging_setup import say
 from idx_scraper.storage import get_storage_from_env
@@ -107,16 +106,6 @@ if __name__ == "__main__":
     for hour, minute in [(16, 30), (17, 0), (19, 0), (21, 0)]:
         scheduler.add_job(
             close_session, "cron", day_of_week="mon-fri", hour=hour, minute=minute, max_instances=1
-        )
-    for hour, minute in [(10, 0), (11, 30), (14, 30), (15, 30)]:
-        scheduler.add_job(
-            capture_latest,
-            "cron",
-            day_of_week="mon-fri",
-            hour=hour,
-            minute=minute,
-            max_instances=1,
-            misfire_grace_time=300,
         )
     for hour, minute in [(21, 20), (22, 20)]:
         scheduler.add_job(

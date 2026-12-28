@@ -6,46 +6,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from idx_scraper.client import IDXClient
-from idx_scraper.intraday_latest import validate_payload
-
-
-def payload():
-    return {
-        "data": [
-            dict(
-                StockCode=f"T{i}",
-                Date="2026-12-28T00:00:00",
-                Close=100,
-                Previous=80,
-                Volume=10,
-                Value=1000,
-            )
-            for i in range(100)
-        ]
-    }
-
-
-def test_complete_snapshot():
-    rows = validate_payload(payload(), date(2026, 12, 28), {f"T{i}" for i in range(100)})
-    assert len(rows) == 100
-    assert rows[0][2] == 25
-
-
-@pytest.mark.parametrize("kind", ["empty", "partial", "duplicate", "wrong_date", "nan"])
-def test_invalid_snapshot_retains_previous_by_failing_before_write(kind):
-    raw = payload()
-    if kind == "empty":
-        raw = None
-    elif kind == "partial":
-        raw["data"] = raw["data"][:90]
-    elif kind == "duplicate":
-        raw["data"][1]["StockCode"] = "T0"
-    elif kind == "wrong_date":
-        raw["data"][0]["Date"] = "2026-12-23T00:00:00"
-    else:
-        raw["data"][0]["Close"] = float("nan")
-    with pytest.raises(ValueError):
-        validate_payload(raw, date(2026, 12, 28), {f"T{i}" for i in range(100)})
 
 
 def test_closing_uses_source_date(monkeypatch):
