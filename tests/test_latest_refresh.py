@@ -25,6 +25,23 @@ def scheduler_module():
     return mod
 
 
+def test_evening_report_runs_after_closing_attempt(scheduler_module, monkeypatch):
+    mod = scheduler_module
+    monkeypatch.setattr(mod, "expected_trading_date", lambda now: now.date())
+    steps = []
+
+    def failed_close():
+        steps.append("closing")
+        raise RuntimeError("IDX closing unavailable")
+
+    monkeypatch.setattr(mod, "close_session", failed_close)
+    monkeypatch.setattr(mod, "confluence_session", lambda: steps.append("confluence"))
+    monkeypatch.setattr(mod, "daily_report_session", lambda: steps.append("report"))
+    with pytest.raises(RuntimeError, match="IDX closing unavailable"):
+        mod.close_and_report_session()
+    assert steps == ["closing", "confluence", "report"]
+
+
 def test_complete_closing_and_snapshot_skip_fetch(scheduler_module, monkeypatch, tmp_path):
     mod = scheduler_module
     day = date(2026, 12, 28)

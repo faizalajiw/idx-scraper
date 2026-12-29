@@ -108,28 +108,33 @@ def daily_report_session():
         say(f"Daily report available at {path}")
 
 
+def close_and_report_session():
+    now = datetime.now(WIB)
+    if expected_trading_date(now) != now.date():
+        return
+    try:
+        close_session()
+    finally:
+        try:
+            confluence_session()
+        finally:
+            daily_report_session()
+
+
 if __name__ == "__main__":
     scheduler = BlockingScheduler(timezone=WIB, executors={"default": ThreadPoolExecutor(1)})
-    for hour, minute in [(16, 30), (17, 0), (19, 0), (21, 0)]:
+    for job, hour, minute in [
+        (close_session, 16, 30),
+        (close_session, 17, 0),
+        (close_and_report_session, 19, 0),
+        (close_and_report_session, 21, 0),
+    ]:
         scheduler.add_job(
-            close_session, "cron", day_of_week="mon-fri", hour=hour, minute=minute, max_instances=1
-        )
-    for hour, minute in [(21, 20), (22, 20)]:
-        scheduler.add_job(
-            confluence_session,
+            job,
             "cron",
             day_of_week="mon-fri",
             hour=hour,
             minute=minute,
-            max_instances=1,
-            misfire_grace_time=300,
-        )
-        scheduler.add_job(
-            daily_report_session,
-            "cron",
-            day_of_week="mon-fri",
-            hour=hour,
-            minute=minute + 15,
             max_instances=1,
             misfire_grace_time=300,
         )

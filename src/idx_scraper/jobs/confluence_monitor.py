@@ -245,7 +245,7 @@ def compare(snapshot, outcome):
 def run(now=None, preview=None, preview_outcome=None, output=OUTPUT):
     now = now or datetime.now(WIB)
     day = now.date()
-    if not preview and (not exchange_day(day) or not time(21, 20) <= now.time() < time(23, 55)):
+    if not preview and (not exchange_day(day) or not time(19) <= now.time() < time(23, 55)):
         return {"day": day, "status": "outside_schedule"}
     snapshots = {}
     if not preview:
