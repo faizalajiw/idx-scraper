@@ -29,9 +29,10 @@ Berkas berupa array JSON. Gunakan `code`, `period_start`, `period_end`, `period_
 Isi tepat satu dari `published_at` (ISO 8601 dengan zona waktu) atau `published_on` (tanggal).
 Tautan sumber menunjuk dokumen yang mendasari angka tersebut.
 
-Gunakan kode metrik seperti `revenue`, `gross_profit`, `operating_income`, `net_income`,
-`total_assets`, `total_liabilities`, `total_equity`, `operating_cash_flow`, dan
-`capital_expenditure`. Nilai moneter memakai mata uang laporan dalam satuan penuh.
+Gunakan kode metrik seperti `revenue`, `gross_profit`, `net_income`,
+`net_income_attributable_to_parent`, `total_assets`, `total_liabilities`, `total_equity`,
+`cash_and_cash_equivalents`, `operating_cash_flow`, `investing_cash_flow`, dan
+`financing_cash_flow`. Nilai moneter memakai mata uang laporan dalam satuan penuh.
 Misalnya, nilai 1,25 juta dicatat sebagai desimal `"1250000"`. Gunakan string desimal untuk
 menjaga presisi. Simpan metrik yang tersedia saja. Angka nol berarti dokumen memang mencatat nol.
 
@@ -54,7 +55,44 @@ Pilih salah satu perintah. Tinjau hasilnya lalu jalankan perintah `import` di at
 atau tambahkan `--import-db` pada saat normalisasi. Berkas keluaran baru dibuat hanya
 setelah validasi lulus. Downloader berhenti jika IDX menolak permintaan.
 
+Pengambilan batch seluruh emiten memakai `scripts/fetch_idx_filings.py`. Skrip ini membaca
+listing per periode (`audit`, `TW1`, `TW2`, `TW3`) untuk tahun 2025 dan 2026, menyimpan
+`instance.zip` ke `data/financial-filings-idx/instance/`, lalu menulis
+`staged-unverified.json` dan `failures.json`. Unduhan yang sudah ada dipakai ulang.
+Skrip berhenti saat IDX menolak atau membatasi akses. `File_Modified` dicatat sebagai
+metadata lampiran. Isi tanggal publikasi dari pengumuman yang telah diperiksa sebelum
+membuat berkas untuk `scripts/financial_filings.py import`.
+
+Pengumuman juga perlu diambil per kode emiten (`kodeEmiten=KODE`) tanpa parameter
+`emitenType` dan tanpa `keyword`. Filter itu membuat emiten kecil hilang dari arsip,
+sehingga laporan yang sudah terunduh tampak tanpa bukti publikasi.
+
+Untuk rekonsiliasi lokal, gunakan `scripts/reconcile_idx_filings.py` dengan berkas staging
+dan manifest JSON dari pengumuman resmi IDX. Setiap entri manifest memuat `cached_file`,
+`sha256`, `source_url` lampiran resmi, `publication_evidence` tautan pengumuman IDX,
+serta tepat satu `published_on` (YYYY-MM-DD) atau `published_at` (ISO 8601 dengan zona waktu).
+Pastikan waktu publikasi dan hash lampiran merujuk versi dokumen yang sama. Ambil hash
+dari berkas resmi yang terkait dengan pengumuman, dan gunakan `[]` untuk melihat antrean
+jika bukti belum tersedia.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/reconcile_idx_filings.py .\data\financial-filings-idx\offline-staged-unverified.json .\data\publication-evidence.json --output .\data\ready.json --report .\data\reconciliation.json
+```
+
+Perintah memeriksa identitas dan angka XBRL, melewati periode yang sudah tersimpan,
+dan mencatat hasil per laporan. Tambahkan `--import-db` untuk mengimpor hasilnya ke
+PostgreSQL lokal dalam satu transaksi. Impor versi revisi menggunakan perintah `import`
+dengan metadata yang sudah diperiksa.
+
 Parser mengambil fakta moneter pada konteks emiten, periode, dan mata uang yang diminta.
+Untuk lampiran IDX, mata uang pelaporan IDR dan USD disimpan dalam satuan asli.
+Angka dengan unit mata uang lain diabaikan dalam normalisasi laporan tersebut.
+Jika kas di neraca dan saldo kas pada laporan arus kas tersedia, metrik kas memakai
+angka neraca. Saldo kas pada laporan arus kas dipakai saat angka neraca tidak tersedia.
+Dua nilai berbeda untuk konsep kas yang sama tetap ditolak.
+Kode emiten dibaca dari metadata DEI IDX, termasuk namespace modular `/dei/m`.
+Periode fiskal di luar tahun kalender memakai tanggal laporan dan jumlah bulan
+kumulatif yang sesuai. Label periode di metadata harus cocok dengan periode listing.
 Fakta `nil`, periode pembanding, dan rincian berdimensi selain cakupan laporan dilewati.
 Atribut `decimals` menyatakan presisi pelaporan dan tidak mengalikan angka.
 Berkas iXBRL HTML, PDF, dan Excel belum didukung. Pemetaan tag perlu diverifikasi
