@@ -80,5 +80,11 @@ emiten.route.register(
 )
 aliran.route.register(app, paths={"/api/foreign-flow", "/api/smart-money/patterns"})
 riset.route.register(
-    app, paths={"/api/cache/clear", "/api/screener/value", "/api/chart-tools/{code}"}
+    app,
+    paths={
+        "/api/cache/clear",
+        "/api/screener/value",
+        "/api/screener/top-picks-trial",
+        "/api/chart-tools/{code}",
+    },
 )
