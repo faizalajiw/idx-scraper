@@ -127,7 +127,7 @@ if __name__ == "__main__":
         (close_session, 16, 30),
         (close_session, 17, 0),
         (close_and_report_session, 19, 0),
-        (close_and_report_session, 21, 0),
+        (close_and_report_session, 20, 0),
     ]:
         scheduler.add_job(
             job,
