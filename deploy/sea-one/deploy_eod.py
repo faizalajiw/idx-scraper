@@ -15,6 +15,7 @@ from idx_scraper.cli.eod import WIB, _clear_api_cache, _eod_fresh_for, _simpan_e
 from idx_scraper.client import IDXClient
 from idx_scraper.health import expected_trading_date
 from idx_scraper.jobs.backfill_index_eod_idx import backfill_index_eod_idx
+from idx_scraper.jobs.daily_report import write_daily_report
 from idx_scraper.logging_setup import say
 from idx_scraper.storage import get_storage_from_env
 from scripts import snapshot_cone_p10
@@ -101,6 +102,12 @@ def confluence_session():
     say("Confluence " + json.dumps(run(), default=str))
 
 
+def daily_report_session():
+    path = write_daily_report(datetime.now(WIB), snapshot_cone_p10.OUTPUT)
+    if path is not None:
+        say(f"Daily report available at {path}")
+
+
 if __name__ == "__main__":
     scheduler = BlockingScheduler(timezone=WIB, executors={"default": ThreadPoolExecutor(1)})
     for hour, minute in [(16, 30), (17, 0), (19, 0), (21, 0)]:
@@ -114,6 +121,15 @@ if __name__ == "__main__":
             day_of_week="mon-fri",
             hour=hour,
             minute=minute,
+            max_instances=1,
+            misfire_grace_time=300,
+        )
+        scheduler.add_job(
+            daily_report_session,
+            "cron",
+            day_of_week="mon-fri",
+            hour=hour,
+            minute=minute + 15,
             max_instances=1,
             misfire_grace_time=300,
         )
