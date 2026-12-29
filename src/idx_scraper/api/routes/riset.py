@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import HTTPException, Query
+from fastapi.responses import FileResponse
 
 from idx_scraper import news
 
@@ -23,6 +26,16 @@ from ..schemas.value_screen import ValueScreenResponse
 from ._shared import Router
 
 route = Router()
+
+
+@route.get("/api/screener/top-picks-trial")
+def top_picks_trial() -> FileResponse:
+    snapshot = Path("/app/state/top-picks-trial.json")
+    if not snapshot.is_file():
+        raise HTTPException(404, "Snapshot uji coba belum tersedia")
+    return FileResponse(
+        snapshot, media_type="application/json", headers={"Cache-Control": "no-store"}
+    )
 
 
 @route.get("/api/sectors/rotation", response_model=SectorRotation)
