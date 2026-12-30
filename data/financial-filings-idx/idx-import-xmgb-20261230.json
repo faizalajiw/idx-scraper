@@ -1,0 +1,52 @@
+{
+  "inserted": 1,
+  "duplicates": 0,
+  "reimport": [
+    0,
+    1
+  ],
+  "before": [
+    4297,
+    899,
+    45652
+  ],
+  "after": [
+    4298,
+    900,
+    45659
+  ],
+  "publication": "2026-03-27",
+  "source": "https://www.majoris-asset.com/api/uploads/prospectus/UsEDoIKbyJqdZUbre5Nm.pdf",
+  "pdf_sha256": "08a411bd4ad0799a38a3fefda4d4ae06f62aa1b5430541d622be4834f32dcc54",
+  "xbrl_sha256": "e3adc26f79c3c30ac641645c08be3d5f5b947dc1542bea52406b0e23751a8111",
+  "facts": {
+    "cash_and_cash_equivalents": {
+      "page": 62,
+      "value": 278370660
+    },
+    "total_assets": {
+      "page": 62,
+      "value": 118525803460
+    },
+    "total_liabilities": {
+      "page": 62,
+      "value": 116863927
+    },
+    "net_income": {
+      "page": 63,
+      "value": 10110285938
+    },
+    "operating_cash_flow": {
+      "page": 65,
+      "value": 4321157303
+    },
+    "investing_cash_flow": {
+      "page": 65,
+      "value": 11684660000
+    },
+    "financing_cash_flow": {
+      "page": 65,
+      "value": -16271140900
+    }
+  }
+}

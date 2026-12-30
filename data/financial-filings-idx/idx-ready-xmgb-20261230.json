@@ -1,0 +1,23 @@
+[
+  {
+    "code": "XMGB",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "period_kind": "annual",
+    "scope": "standalone",
+    "currency": "IDR",
+    "audit_status": "audited",
+    "published_on": "2026-03-27",
+    "source": "issuer",
+    "source_url": "https://www.majoris-asset.com/api/uploads/prospectus/UsEDoIKbyJqdZUbre5Nm.pdf",
+    "facts": {
+      "cash_and_cash_equivalents": "278370660",
+      "total_assets": "118525803460",
+      "total_liabilities": "116863927",
+      "net_income": "10110285938",
+      "operating_cash_flow": "4321157303",
+      "investing_cash_flow": "11684660000",
+      "financing_cash_flow": "-16271140900"
+    }
+  }
+]
