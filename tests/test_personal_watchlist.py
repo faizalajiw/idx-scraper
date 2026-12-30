@@ -53,7 +53,8 @@ def test_cloudflare_watchlists_are_isolated(monkeypatch, tmp_path):
 
     app = FastAPI()
     path = "/api/watchlist"
-    emiten.route.register(app, paths={path, path + "/{code}"})
+    alerts = path + "/alerts"
+    emiten.route.register(app, paths={path, path + "/{code}", alerts, alerts + "/{code}"})
     with TestClient(app) as client:
         a, b = headers("account-a"), headers("account-b")
         assert client.get(path).status_code == 401
@@ -70,6 +71,29 @@ def test_cloudflare_watchlists_are_isolated(monkeypatch, tmp_path):
         assert [row["code"] for row in client.get(path, headers=b).json()] == ["TLKM"]
         assert client.get(path + "?codes=", headers=b).json() == []
         assert [row["code"] for row in client.get(path, headers=b).json()] == ["TLKM"]
+        assert client.get(alerts).status_code == 401
+        assert client.get(alerts, headers=a).json() == {}
+        assert client.get(alerts, headers=b).json() == {}
+
+        target = alerts + "/TLKM"
+        rule_a = {"level": 2500, "direction": "above"}
+        rule_b = {"level": 2000, "direction": "below"}
+        assert client.put(target, headers=a, json=rule_a).status_code == 404
+        assert client.post(path, headers=a, json={"codes": ["TLKM"]}).status_code == 200
+        assert client.put(target, headers=a, json=rule_a).status_code == 204
+        assert client.get(alerts, headers=b).json() == {}
+        assert client.put(target, headers=b, json=rule_b).status_code == 204
+        assert client.get(alerts, headers=b).json() == {"TLKM": rule_b}
+        result = client.get(alerts, headers=a)
+        assert result.headers["Cache-Control"] == "private, no-store"
+        assert result.json() == {"TLKM": rule_a}
+        assert (
+            client.put(target, headers=a, json={"level": 0, "direction": "above"}).status_code
+            == 422
+        )
+        assert client.delete(target, headers=a).status_code == 204
+        assert client.get(alerts, headers=a).json() == {}
+        assert client.get(alerts, headers=b).json() == {"TLKM": rule_b}
     assert (tmp_path / "watchlist.env").read_text(encoding="utf-8") == "IDX_WATCHLIST=BBRI\n"
 
 

@@ -21,6 +21,50 @@ def _connect() -> Iterator[sqlite3.Connection]:
         yield conn
 
 
+def _alert_table(conn: sqlite3.Connection) -> None:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS price_alerts (
+            owner TEXT NOT NULL,
+            code TEXT NOT NULL,
+            level REAL NOT NULL,
+            direction TEXT NOT NULL,
+            PRIMARY KEY (owner, code)
+        )
+    """)
+
+
+def read_price_alerts(owner: str | None) -> dict[str, dict]:
+    with _connect() as conn:
+        _alert_table(conn)
+        rows = conn.execute(
+            "SELECT code, level, direction FROM price_alerts WHERE owner = ?", (owner or "local",)
+        )
+        return {code: {"level": level, "direction": direction} for code, level, direction in rows}
+
+
+def set_price_alert(owner: str | None, code: str, level: float, direction: str) -> bool:
+    with _connect() as conn:
+        _alert_table(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        if owner is not None and code not in _read(conn, owner):
+            return False
+        conn.execute(
+            """INSERT INTO price_alerts (owner, code, level, direction) VALUES (?, ?, ?, ?)
+               ON CONFLICT (owner, code) DO UPDATE
+               SET level = excluded.level, direction = excluded.direction""",
+            (owner or "local", code, level, direction),
+        )
+        return True
+
+
+def delete_price_alert(owner: str | None, code: str) -> None:
+    with _connect() as conn:
+        _alert_table(conn)
+        conn.execute(
+            "DELETE FROM price_alerts WHERE owner = ? AND code = ?", (owner or "local", code)
+        )
+
+
 def _read(conn: sqlite3.Connection, owner: str) -> list[str]:
     row = conn.execute("SELECT codes FROM watchlists WHERE owner = ?", (owner,)).fetchone()
     return list(json.loads(row[0])) if row else []

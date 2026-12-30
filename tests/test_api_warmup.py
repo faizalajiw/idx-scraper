@@ -16,5 +16,7 @@ def test_market_labs_registers_only_active_endpoints():
         "/api/stocks/{code}/technical",
         "/api/stocks/{code}/fundamentals",
         "/api/watchlist",
+        "/api/watchlist/alerts",
+        "/api/watchlist/alerts/{code}",
         "/api/watchlist/{code}",
     }

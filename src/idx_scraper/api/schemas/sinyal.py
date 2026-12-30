@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 
 class WatchlistRow(BaseModel):
@@ -19,6 +21,11 @@ class WatchlistUpdate(BaseModel):
     """Tickers to add to or replace a watchlist."""
 
     codes: list[str]
+
+
+class WatchlistPriceRule(BaseModel):
+    level: float = Field(gt=0, allow_inf_nan=False)
+    direction: Literal["above", "below"]
 
 
 class Signal(BaseModel):

@@ -23,6 +23,7 @@ from ..schemas import (
     WatchlistUpdate,
 )
 from ..schemas.financial_filings import FinancialHistory
+from ..schemas.sinyal import WatchlistPriceRule
 from ..watchlist_identity import watchlist_owner
 from ._shared import Router, _resolve_codes, settings
 
@@ -133,6 +134,38 @@ def remove_from_watchlist(code: str, owner: WatchlistOwner) -> list[dict]:
         raise HTTPException(status_code=500, detail=f"Cannot persist watchlist: {e}") from e
     settings.watchlist = codes
     return services.get_watchlist(codes)
+
+
+@route.get("/api/watchlist/alerts", response_model=dict[str, WatchlistPriceRule])
+def watchlist_alerts(owner: WatchlistOwner) -> dict[str, dict]:
+    try:
+        return personal_watchlist.read_price_alerts(owner)
+    except sqlite3.Error as exc:
+        raise HTTPException(503, "Alert Watchlist sementara tidak tersedia") from exc
+
+
+@route.put("/api/watchlist/alerts/{code}", status_code=204)
+def set_watchlist_alert(
+    code: Annotated[str, Path(pattern=r"^[A-Z]{4}$")],
+    payload: WatchlistPriceRule,
+    owner: WatchlistOwner,
+) -> None:
+    try:
+        saved = personal_watchlist.set_price_alert(owner, code, payload.level, payload.direction)
+    except sqlite3.Error as exc:
+        raise HTTPException(503, "Alert Watchlist sementara tidak tersedia") from exc
+    if not saved:
+        raise HTTPException(404, "Kode saham tidak ada di watchlist")
+
+
+@route.delete("/api/watchlist/alerts/{code}", status_code=204)
+def delete_watchlist_alert(
+    code: Annotated[str, Path(pattern=r"^[A-Z]{4}$")], owner: WatchlistOwner
+) -> None:
+    try:
+        personal_watchlist.delete_price_alert(owner, code)
+    except sqlite3.Error as exc:
+        raise HTTPException(503, "Alert Watchlist sementara tidak tersedia") from exc
 
 
 @route.get("/api/hold-check", response_model=HoldCheckResponse)
