@@ -24,7 +24,11 @@ The configured tunnel is `market-labs-sea-one`, ID `28e59ab1-595a-45ed-8865-fcc2
 
 The systemd unit `cloudflared-market-labs.service` runs independently of Docker Compose and starts on boot. The existing token file at `/home/ubuntu/.config/cloudflared/market-labs.token` is readable only by its owner, `ubuntu`, with mode `0600`. Obtain a replacement token through the Cloudflare dashboard when restoring the service. Keep the token outside the repository.
 
-The Access application `Market Labs`, ID `e5d163d5-b8c1-45c8-ba6b-0a9b178fad81`, covers the whole hostname, including `/api/*`. Its `Owner email only` Allow policy, ID `1c1170dc-f5a4-4020-8107-d91a687d8be2`, includes only `faizalajiwibowo7@gmail.com`. Login uses the Cloudflare identity provider and the configured application session duration is 24 hours. Manage these settings through the Cloudflare dashboard.
+The Access application `Market Labs`, ID `e5d163d5-b8c1-45c8-ba6b-0a9b178fad81`, protects `/api/*` and uses Google and One-time PIN with a 24-hour session. Review the active Allow policy and public path overrides in the Cloudflare dashboard.
+
+Before releasing personal Watchlists, set `IDX_ACCESS_AUDIENCE` in the Sea One Compose environment to the application's **Application Audience (AUD) Tag** from Cloudflare Access. The application ID above is a separate value. Update the installed `compose.yaml` and `smoke.py` together with the release. The Watchlist endpoint requires a valid Access user token. The private-origin smoke test expects HTTP 401 without one.
+
+Personal lists start empty and persist in `state/personal-watchlists.sqlite3`. Include this file in state backups. The existing `state/watchlist.env` remains available for legacy config and is not copied into personal accounts.
 
 The initial checks confirmed a healthy tunnel, an HTTP redirect to HTTPS, and Access login redirects for the application root, Chart and API endpoints. The browser test after authentication was blocked by local DNS resolution, so successful loading of the application after login still needs verification.
 

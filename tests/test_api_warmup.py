@@ -10,6 +10,7 @@ def test_market_labs_registers_only_active_endpoints():
         "/api/market/leaders",
         "/api/market/overview",
         "/api/screener/value",
+        "/api/screener/top-picks-trial",
         "/api/search",
         "/api/smart-money/patterns",
         "/api/stocks/{code}/technical",

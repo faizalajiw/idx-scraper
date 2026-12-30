@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import re
+import sqlite3
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import HTTPException, Path, Query
+from fastapi import Depends, HTTPException, Path, Query
 from psycopg.errors import UndefinedFunction
 
 from idx_scraper import financial_filings, watchlist_store
 
-from .. import analytics, services
+from .. import analytics, personal_watchlist, services
 from ..database import get_cursor
 from ..schemas import (
     HoldCheckResponse,
@@ -21,9 +23,34 @@ from ..schemas import (
     WatchlistUpdate,
 )
 from ..schemas.financial_filings import FinancialHistory
+from ..watchlist_identity import watchlist_owner
 from ._shared import Router, _resolve_codes, settings
 
 route = Router()
+WatchlistOwner = Annotated[str | None, Depends(watchlist_owner)]
+
+
+def _personal_codes(codes: list[str]) -> list[str]:
+    clean = list(dict.fromkeys(code.strip().upper() for code in codes))
+    if any(not re.fullmatch(r"[A-Z]{4}", code) for code in clean):
+        raise HTTPException(422, "Kode saham harus terdiri dari empat huruf")
+    return clean
+
+
+def _personal_change(
+    owner: str,
+    *,
+    add: tuple[str, ...] = (),
+    replace: list[str] | None = None,
+    remove: str | None = None,
+) -> list[dict]:
+    try:
+        codes = personal_watchlist.change(owner, add=add, replace=replace, remove=remove)
+    except ValueError as exc:
+        raise HTTPException(404, "Kode saham tidak ada di watchlist") from exc
+    except sqlite3.Error as exc:
+        raise HTTPException(503, "Watchlist sementara tidak tersedia") from exc
+    return services.get_watchlist(codes)
 
 
 @route.get("/api/stocks/{code}/fundamentals", response_model=FinancialHistory)
@@ -50,16 +77,26 @@ def search_stocks(
 
 @route.get("/api/watchlist", response_model=list[WatchlistRow])
 def watchlist(
+    owner: WatchlistOwner,
     codes: str | None = Query(
-        default=None, description="Comma-separated tickers; defaults to IDX_WATCHLIST"
+        default=None, description="Comma-separated tickers for a quote lookup"
     ),
 ) -> list[dict]:
+    if owner is not None and codes is None:
+        try:
+            saved = personal_watchlist.read(owner)
+        except sqlite3.Error as exc:
+            raise HTTPException(503, "Watchlist sementara tidak tersedia") from exc
+        return services.get_watchlist(saved)
+    if owner is not None:
+        return services.get_watchlist(_personal_codes(codes.split(",") if codes else []))
     return services.get_watchlist(_resolve_codes(codes))
 
 
 @route.post("/api/watchlist", response_model=list[WatchlistRow])
-def add_to_watchlist(payload: WatchlistUpdate) -> list[dict]:
-    """Add tickers to the .env-backed watchlist and return the updated rows."""
+def add_to_watchlist(payload: WatchlistUpdate, owner: WatchlistOwner) -> list[dict]:
+    if owner is not None:
+        return _personal_change(owner, add=tuple(_personal_codes(payload.codes)))
     try:
         codes = watchlist_store.update_watchlist(add=payload.codes, remove=[])
     except OSError as e:
@@ -69,8 +106,9 @@ def add_to_watchlist(payload: WatchlistUpdate) -> list[dict]:
 
 
 @route.put("/api/watchlist", response_model=list[WatchlistRow])
-def replace_watchlist(payload: WatchlistUpdate) -> list[dict]:
-    """Replace the whole watchlist (persisted to IDX_WATCHLIST in .env)."""
+def replace_watchlist(payload: WatchlistUpdate, owner: WatchlistOwner) -> list[dict]:
+    if owner is not None:
+        return _personal_change(owner, replace=_personal_codes(payload.codes))
     codes = list(dict.fromkeys(c.strip().upper() for c in payload.codes if c.strip()))
     if not codes:
         raise HTTPException(status_code=422, detail="codes must not be empty")
@@ -83,9 +121,10 @@ def replace_watchlist(payload: WatchlistUpdate) -> list[dict]:
 
 
 @route.delete("/api/watchlist/{code}", response_model=list[WatchlistRow])
-def remove_from_watchlist(code: str) -> list[dict]:
-    """Remove one ticker from the .env-backed watchlist."""
+def remove_from_watchlist(code: str, owner: WatchlistOwner) -> list[dict]:
     symbol = code.strip().upper()
+    if owner is not None:
+        return _personal_change(owner, remove=symbol)
     if symbol not in watchlist_store.read_watchlist():
         raise HTTPException(status_code=404, detail=f"{symbol} is not in the watchlist")
     try:

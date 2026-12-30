@@ -33,6 +33,9 @@ class Settings:
         # Env var wins; otherwise read the .env file directly so watchlist
         # edits made through the API survive restarts (and are seen fresh).
         self.watchlist: list[str] = _parse_watchlist(os.getenv("IDX_WATCHLIST")) or read_watchlist()
+        self.access_issuer = os.getenv("IDX_ACCESS_ISSUER", "").strip().rstrip("/")
+        self.access_audience = os.getenv("IDX_ACCESS_AUDIENCE", "").strip()
+        self.access_required = os.getenv("IDX_ACCESS_REQUIRED", "0") == "1"
         # Comma-separated list of allowed CORS origins for the Next.js frontend.
         self.cors_origins: list[str] = [
             o.strip()

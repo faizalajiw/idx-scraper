@@ -2,6 +2,7 @@
 
 import json
 import sys
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 base = sys.argv[1]
@@ -26,20 +27,25 @@ for route in ("/", "/chart/BBCA", "/pantau"):
 
 freshness = api("/api/freshness")
 screener = api("/api/screener/value")
-watchlist = api("/api/watchlist")
+try:
+    api("/api/watchlist")
+except HTTPError as exc:
+    if exc.code != 401:
+        raise
+else:
+    raise RuntimeError("Watchlist accepted a request without an Access session.")
 technical = api("/api/stocks/BBCA/technical")
 manifest = api("/logos/manifest.json")
 content_type, png = request("/logos/BBCA.png")
 if not (
     freshness.get("panel_latest")
     and screener.get("stock_count", 0) > 0
-    and isinstance(watchlist, list)
     and technical.get("bars")
     and manifest.get("entries")
     and content_type == "image/png"
     and png.startswith(b"\x89PNG\r\n\x1a\n")
 ):
     raise RuntimeError("Market Labs data or logo smoke check failed.")
-print(
-    f"Smoke check passed for session {freshness['panel_latest']} ({len(watchlist)} watchlist rows)."
+sys.stdout.write(
+    f"Smoke check passed for session {freshness['panel_latest']}; Watchlist requires login.\n"
 )

@@ -17,6 +17,7 @@ htmlcov/
 data/
 *.db
 *.sqlite
+personal-watchlists.sqlite3*
 *.log
 
 # Scratch/debug

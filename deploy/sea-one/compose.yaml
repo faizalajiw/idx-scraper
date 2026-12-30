@@ -3,7 +3,7 @@ name: market-labs
 x-backend: &backend
   image: market-labs-api:${API_TAG:?}
   restart: unless-stopped
-  environment:
+  environment: &backend-env
     DATABASE_URL: postgresql://marketlabs:${MARKET_LABS_DB_PASSWORD:?}@db:5432/market_labs
     IDX_STORAGE: postgres
     IDX_TRANSPORT: http
@@ -43,6 +43,11 @@ services:
 
   api:
     <<: *backend
+    environment:
+      <<: *backend-env
+      IDX_ACCESS_REQUIRED: "1"
+      IDX_ACCESS_ISSUER: https://aged-bonus-c9c5.cloudflareaccess.com
+      IDX_ACCESS_AUDIENCE: ${IDX_ACCESS_AUDIENCE:?Set the Market Labs Access Application Audience}
     volumes:
       - ./state:/app/state
     build:

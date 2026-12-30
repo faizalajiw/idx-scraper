@@ -16,7 +16,7 @@ class WatchlistRow(BaseModel):
 
 
 class WatchlistUpdate(BaseModel):
-    """Full replacement list for the .env-backed watchlist."""
+    """Tickers to add to or replace a watchlist."""
 
     codes: list[str]
 
