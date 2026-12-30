@@ -1,0 +1,59 @@
+[
+  {
+    "code": "BSSB",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "period_kind": "annual",
+    "scope": "standalone",
+    "currency": "IDR",
+    "audit_status": "audited",
+    "published_on": "2026-03-09",
+    "source": "issuer",
+    "source_url": "https://www.mamujutengahkab.go.id/storage/files/download2/178611543649.pdf",
+    "facts": {
+      "total_assets": "33264824000000",
+      "total_equity": "5281062000000",
+      "net_income": "571104000000",
+      "net_income_attributable_to_parent": "571104000000"
+    }
+  },
+  {
+    "code": "IMFI",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "period_kind": "annual",
+    "scope": "standalone",
+    "currency": "IDR",
+    "audit_status": "audited",
+    "published_on": "2026-03-09",
+    "source": "idx",
+    "source_url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202603/20260309090325-59601-0/LKT%20PT%20Indomobil%20Finance%20Indonesia%2031%20Des%202025.pdf",
+    "facts": {
+      "total_assets": "18452441000000",
+      "total_liabilities": "15453539000000",
+      "total_equity": "2998902000000",
+      "net_income": "334740000000",
+      "operating_cash_flow": "-1923679000000",
+      "investing_cash_flow": "-46863000000",
+      "financing_cash_flow": "1386962000000"
+    }
+  },
+  {
+    "code": "PPGD",
+    "period_start": "2025-01-01",
+    "period_end": "2025-06-30",
+    "period_kind": "h1",
+    "scope": "consolidated",
+    "currency": "IDR",
+    "audit_status": "unaudited",
+    "published_on": "2026-06-03",
+    "source": "issuer",
+    "source_url": "https://www.pegadaian.co.id/artikel/berita/capaian-keuangan-pegadaian-semester-1-tahun-2025",
+    "facts": {
+      "total_assets": "121063215000000",
+      "total_liabilities": "84437418000000",
+      "total_equity": "36625797000000",
+      "net_income": "3576451000000"
+    }
+  }
+]

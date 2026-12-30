@@ -1,0 +1,80 @@
+{
+  "inserted": 3,
+  "duplicates": 0,
+  "reimport": [
+    0,
+    3
+  ],
+  "before": [
+    4294,
+    899,
+    1470
+  ],
+  "after": [
+    4297,
+    899,
+    1470
+  ],
+  "rows": [
+    {
+      "code": "BSSB",
+      "file": "BSSB-2025-audit.zip",
+      "period_end": "2025-12-31",
+      "published_on": "2026-03-09",
+      "source_url": "https://www.mamujutengahkab.go.id/storage/files/download2/178611543649.pdf",
+      "evidence": [],
+      "facts": 4,
+      "excluded_metrics": [
+        "cash_and_cash_equivalents",
+        "financing_cash_flow",
+        "investing_cash_flow",
+        "operating_cash_flow",
+        "total_liabilities"
+      ],
+      "note": "Angka dari laporan publikasi Bank Sulselbar di Bisnis Indonesia 9 Maret 2026 (jutaan rupiah). Selisih pembulatan terhadap XBRL di bawah Rp1 juta. Total liabilitas tidak dipakai karena publikasi menggabungkan dana syirkah temporer."
+    },
+    {
+      "code": "IMFI",
+      "file": "IMFI-2026-audit.zip",
+      "period_end": "2025-12-31",
+      "published_on": "2026-03-09",
+      "source_url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202603/20260309090325-59601-0/LKT%20PT%20Indomobil%20Finance%20Indonesia%2031%20Des%202025.pdf",
+      "evidence": [
+        "https://ibmd.phei.co.id/chapters/iss-imfi.html",
+        "https://idx.id/Portals/0/StaticData/ListedCompanies/Corporate_Actions/New_Info_JSX/Jenis_Informasi/01_Laporan_Keuangan/02_Soft_Copy_Laporan_Keuangan/Laporan%20Keuangan%20Tahun%202025/Audit/IMJS/LKT%20PT%20Indomobil%20Multi%20Jasa%20Tbk%2031%20Des%202025.pdf#page=29"
+      ],
+      "facts": 7,
+      "excluded_metrics": [
+        "cash_and_cash_equivalents",
+        "net_income_attributable_to_parent"
+      ],
+      "note": "Periode 2025 dikonfirmasi nama PDF pengumuman IDX, catatan IMJS, dan tujuh angka 2025 pada tabel PHEI yang persis sama dengan konteks salah label 2026. Kas berbeda dan tidak dipakai."
+    },
+    {
+      "code": "PPGD",
+      "file": "PPGD-2025-TW2.zip",
+      "period_end": "2025-06-30",
+      "published_on": "2026-06-03",
+      "source_url": "https://www.pegadaian.co.id/artikel/berita/capaian-keuangan-pegadaian-semester-1-tahun-2025",
+      "evidence": [],
+      "facts": 4,
+      "excluded_metrics": [
+        "cash_and_cash_equivalents",
+        "financing_cash_flow",
+        "investing_cash_flow",
+        "net_income_attributable_to_parent",
+        "operating_cash_flow"
+      ],
+      "note": "Empat angka cocok persis dengan publikasi resmi Pegadaian. Tanggal konservatif mengikuti artikel, karena tanggal terbit versi XBRL belum diketahui."
+    },
+    {
+      "code": "XMGB",
+      "file": "XMGB-2025-audit.zip",
+      "status": "held",
+      "note": "NAB dan fund fact sheet tidak membuktikan versi laporan keuangan audit tahunan.",
+      "evidence": [
+        "https://www.majoris-asset.com/product/exchange-traded-fund/reksa-dana-majoris-government-bonds-etf-indonesia/"
+      ]
+    }
+  ]
+}
