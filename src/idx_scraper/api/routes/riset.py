@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import json
+import logging
 from pathlib import Path
 
 from fastapi import HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import JSONResponse
+from psycopg import Error as DatabaseError
+from psycopg_pool import PoolTimeout
 
 from idx_scraper import news
 
 from .. import analytics
+from ..analytics.target_timing import add_target_timing
 from ..analytics.value_screen import chart_research, get_value_screen
 from ..cache import research_cache_once
 from ..database import get_cursor
@@ -29,13 +34,19 @@ route = Router()
 
 
 @route.get("/api/screener/top-picks-trial")
-def top_picks_trial() -> FileResponse:
+def top_picks_trial() -> JSONResponse:
     snapshot = Path("/app/state/top-picks-trial.json")
     if not snapshot.is_file():
         raise HTTPException(404, "Snapshot uji coba belum tersedia")
-    return FileResponse(
-        snapshot, media_type="application/json", headers={"Cache-Control": "no-store"}
-    )
+    raw = snapshot.read_bytes()
+    try:
+        data = research_cache_once(
+            f"top-picks-timing:{hash(raw)}", lambda: add_target_timing(json.loads(raw)), ttl=3600
+        )
+    except (DatabaseError, PoolTimeout):
+        logging.getLogger(__name__).exception("Riwayat untuk estimasi waktu target gagal dimuat")
+        data = json.loads(raw)
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
 @route.get("/api/sectors/rotation", response_model=SectorRotation)
