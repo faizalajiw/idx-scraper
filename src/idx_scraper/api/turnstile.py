@@ -192,7 +192,10 @@ html[data-theme="dark"] { color-scheme:dark }
   #message { font-size:13px }
 }
 @media(max-width:360px) {
-  main { width:100%; padding-inline:calc((100vw - 302px)/2); border-inline:none; border-radius:0 }
+  main { padding-inline:16px }
+  main > p { text-wrap:balance }
+  h2 { text-align:center }
+  .cf-turnstile { display:flex; justify-content:center; min-height:140px }
   summary { padding-inline:12px }
 }
 </style>
@@ -245,6 +248,7 @@ const login = document.querySelector('#login');
 const theme = document.querySelector('#theme');
 const root = document.documentElement;
 const widget = document.querySelector('.cf-turnstile');
+if (matchMedia('(max-width:360px)').matches) widget.dataset.size = 'compact';
 function syncTheme() {
   const dark = root.dataset.theme === 'dark';
   const label = dark ? 'Terang' : 'Gelap';
