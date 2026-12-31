@@ -194,10 +194,11 @@ html[data-theme="dark"] { color-scheme:dark }
 @media(max-width:360px) {
   main { padding-inline:16px }
   main > p { text-wrap:balance }
-  h2 { text-align:center }
-  .cf-turnstile { display:flex; justify-content:center; min-height:140px }
+  .cf-turnstile { zoom:.95; margin-bottom:26px }
   summary { padding-inline:12px }
 }
+@media(max-width:352px) { .cf-turnstile { zoom:.9 } }
+@media(max-width:338px) { .cf-turnstile { zoom:.84 } }
 </style>
 <header>
 <div class="brand">
@@ -248,7 +249,6 @@ const login = document.querySelector('#login');
 const theme = document.querySelector('#theme');
 const root = document.documentElement;
 const widget = document.querySelector('.cf-turnstile');
-if (matchMedia('(max-width:360px)').matches) widget.dataset.size = 'compact';
 function syncTheme() {
   const dark = root.dataset.theme === 'dark';
   const label = dark ? 'Terang' : 'Gelap';
