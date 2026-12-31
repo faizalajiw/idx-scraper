@@ -24,11 +24,16 @@ from ..schemas import (
 )
 from ..schemas.financial_filings import FinancialHistory
 from ..schemas.sinyal import WatchlistPriceRule
-from ..watchlist_identity import watchlist_owner
+from ..watchlist_identity import AccessIdentity, access_identity, watchlist_owner
 from ._shared import Router, _resolve_codes, settings
 
 route = Router()
 WatchlistOwner = Annotated[str | None, Depends(watchlist_owner)]
+
+
+@route.get("/api/account")
+def account(identity: Annotated[AccessIdentity | None, Depends(access_identity)]) -> dict:
+    return {"email": identity.email if identity else None}
 
 
 def _personal_codes(codes: list[str]) -> list[str]:

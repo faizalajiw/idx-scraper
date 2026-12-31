@@ -72,6 +72,7 @@ emiten.route.register(
     app,
     paths={
         "/api/search",
+        "/api/account",
         "/api/watchlist",
         "/api/watchlist/alerts",
         "/api/watchlist/alerts/{code}",

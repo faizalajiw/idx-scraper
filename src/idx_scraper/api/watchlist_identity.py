@@ -1,6 +1,7 @@
 """Resolve a Watchlist owner from a verified Cloudflare Access session."""
 
 import re
+from dataclasses import dataclass
 from functools import lru_cache
 
 from fastapi import HTTPException, Request, Response
@@ -15,7 +16,13 @@ def _key_client(issuer: str) -> PyJWKClient:
     return PyJWKClient(f"{issuer}/cdn-cgi/access/certs", timeout=5)
 
 
-def watchlist_owner(request: Request, response: Response) -> str | None:
+@dataclass(frozen=True)
+class AccessIdentity:
+    owner: str
+    email: str
+
+
+def access_identity(request: Request, response: Response) -> AccessIdentity | None:
     response.headers["Cache-Control"] = "private, no-store"
     settings = get_settings()
     issuer = settings.access_issuer
@@ -55,4 +62,9 @@ def watchlist_owner(request: Request, response: Response) -> str | None:
         or not email
     ):
         raise HTTPException(401, "A user session is required")
-    return f"{issuer}|{subject}"
+    return AccessIdentity(owner=f"{issuer}|{subject}", email=email)
+
+
+def watchlist_owner(request: Request, response: Response) -> str | None:
+    identity = access_identity(request, response)
+    return identity.owner if identity else None

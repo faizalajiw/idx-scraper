@@ -54,9 +54,21 @@ def test_cloudflare_watchlists_are_isolated(monkeypatch, tmp_path):
     app = FastAPI()
     path = "/api/watchlist"
     alerts = path + "/alerts"
-    emiten.route.register(app, paths={path, path + "/{code}", alerts, alerts + "/{code}"})
+    account = "/api/account"
+    emiten.route.register(app, paths={account, path, path + "/{code}", alerts, alerts + "/{code}"})
     with TestClient(app) as client:
         a, b = headers("account-a"), headers("account-b")
+        assert (
+            client.get(
+                account, headers={"Cf-Access-Authenticated-User-Email": "fake@example.com"}
+            ).status_code
+            == 401
+        )
+        assert client.get(account, headers=headers("account-a", "another-app")).status_code == 401
+        profile_a = client.get(account, headers=a)
+        assert profile_a.headers["Cache-Control"] == "private, no-store"
+        assert profile_a.json() == {"email": "account-a@example.com"}
+        assert client.get(account, headers=b).json() == {"email": "account-b@example.com"}
         assert client.get(path).status_code == 401
         assert client.get(path, headers=headers("account-a", "another-app")).status_code == 401
         assert client.get(path, headers=a).json() == []
