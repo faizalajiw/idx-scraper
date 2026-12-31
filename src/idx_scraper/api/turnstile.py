@@ -111,6 +111,11 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>Masuk · Market Labs</title>
+<script nonce="NONCE">
+try {
+  if (localStorage.getItem('ml-login-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+} catch {}
+</script>
 <style nonce="NONCE">
 * { box-sizing:border-box }
 body {
@@ -156,10 +161,39 @@ button:disabled { background:#e5eee9; color:#53665c; cursor:default }
 #message[data-state="ready"] { color:#127451 }
 #message[data-state="error"] { color:#b02c31 }
 [hidden] { display:none }
+nav { display:flex; align-items:center; gap:10px }
+#theme { width:auto; min-width:44px; min-height:44px; padding:10px; font-size:14px;
+  background:transparent; color:#15644e; gap:6px }
+#theme:hover { background:#e2f8ee }
+#theme svg { background:transparent; padding:0 }
+html:not([data-theme="dark"]) .sun, html[data-theme="dark"] .moon { display:none }
+html[data-theme="dark"] { color-scheme:dark }
+[data-theme="dark"] body { background:#080a09; color:#eef4f1 }
+[data-theme="dark"] :is(main,header,details p) { background:#101513; border-color:#2c3832 }
+[data-theme="dark"] p { color:#b1c2ba }
+[data-theme="dark"] :is(.brand span span,summary,#theme,#message[data-state="ready"]) { color:#49dfab }
+[data-theme="dark"] .brand svg { stroke:#49dfab }
+[data-theme="dark"] :is(summary,#theme:hover) { background:#19372c }
+[data-theme="dark"] button:disabled { background:#263b33; color:#b2c6bd }
+[data-theme="dark"] #message[data-state="error"] { color:#ff9c9c }
+[data-theme="dark"] :focus-visible { outline-color:#49dfab }
+@media(max-width:540px) {
+  nav { gap:4px }
+  #theme span { display:none }
+  header { min-height:60px }
+  .brand { font-size:20px; gap:7px; letter-spacing:-.6px }
+  .brand svg { width:23px; height:25px }
+  summary { font-size:13px; padding:10px 14px }
+  main { padding-block:26px }
+  h1 { font-size:clamp(21px,6vw,24px); letter-spacing:-.5px }
+  p, h2 { font-size:14px }
+  h2 { margin-top:24px }
+  button { font-size:14px }
+  #message { font-size:13px }
+}
 @media(max-width:360px) {
   main { width:100%; padding-inline:calc((100vw - 302px)/2); border-inline:none; border-radius:0 }
-  .brand { font-size:21px; gap:6px }
-  summary { padding:9px 12px }
+  summary { padding-inline:12px }
 }
 </style>
 <header>
@@ -169,10 +203,22 @@ button:disabled { background:#e5eee9; color:#53665c; cursor:default }
 <path d="M11 3h10m-8 0v10L4 27q-1 3 2 3h20q3 0 2-3l-9-14V3M9 20h14"/></svg>
 <span>Market <span>Labs</span></span>
 </div>
+<nav aria-label="Pengaturan login">
+<button id="theme" type="button">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path class="moon" d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/>
+    <g class="sun"><circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+    </g>
+  </svg>
+  <span></span>
+</button>
 <details>
 <summary>Bantuan</summary>
 <p>Tunggu verifikasi Cloudflare selesai, lalu pilih akun Google yang biasa kamu gunakan untuk membuka Watchlist. Jika verifikasi kedaluwarsa, pilih <b>Coba lagi</b>.</p>
 </details>
+</nav>
 </header>
 <main>
 <h1>Selamat datang kembali</h1>
@@ -196,6 +242,24 @@ button:disabled { background:#e5eee9; color:#53665c; cursor:default }
 const message = document.querySelector('#message');
 const retry = document.querySelector('#retry');
 const login = document.querySelector('#login');
+const theme = document.querySelector('#theme');
+const root = document.documentElement;
+const widget = document.querySelector('.cf-turnstile');
+function syncTheme() {
+  const dark = root.dataset.theme === 'dark';
+  const label = dark ? 'Terang' : 'Gelap';
+  theme.querySelector('span').textContent = label;
+  theme.title = 'Gunakan tema ' + label.toLowerCase();
+  theme.setAttribute('aria-label', theme.title);
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#101513' : '#ffffff';
+  widget.dataset.theme = dark ? 'dark' : 'light';
+}
+syncTheme();
+theme.onclick = () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('ml-login-theme', root.dataset.theme); } catch {}
+  syncTheme();
+};
 retry.onclick = () => location.reload();
 login.onclick = () => location.assign('https://marketlabs.web.id/');
 function failed() {
