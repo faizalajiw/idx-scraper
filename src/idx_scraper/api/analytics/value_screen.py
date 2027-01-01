@@ -18,6 +18,7 @@ from ..database import get_cursor
 from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResponse, ValueScreenRow
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 from .double_patterns import doubles, regimes
+from .rectangles import rectangles
 
 PRICE_LOOKBACK = timedelta(days=180)
 REPORT_MAX_AGE = timedelta(days=185)
@@ -289,7 +290,10 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         prev = as_float(row["prev_close"])
         signals = activity(history)
         pairs = doubles(history, latest=True)
+        boxes = rectangles(history, latest=True)[:1]
         tags = [event["label"] for event in detect(history)] + patterns(history)
+        if boxes and boxes[0]["state"] in ("detected", "confirmed", "retest"):
+            tags.append("Rectangle")
         latest_pairs = {}
         for pair in pairs:
             latest_pairs.setdefault(pair["kind"], pair)
@@ -314,6 +318,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             checks["Zona Fibonacci"] = zone["position"] == "inside"
         stock = ResearchStock(
             doubles=list(latest_pairs.values()),
+            rectangles=boxes,
             tags=tags,
             checks=checks,
             **signals,
@@ -426,6 +431,7 @@ def chart_research(code, day, horizon):
         date=day,
         events=events,
         doubles=doubles(bars, index=market),
+        rectangles=rectangles(bars, index=market),
         activity=activity_history(bars),
         scenario=close_scenario(bars),
         projection=projection([b.close for b in bars], horizon),
