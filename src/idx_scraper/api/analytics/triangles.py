@@ -6,7 +6,7 @@ WINDOW = 30
 WAIT = 10
 
 
-def pivots(bars):
+def pivots(bars, count=4):
     turns = []
     for i in range(2, len(bars) - 2):
         bar = bars[i]
@@ -21,8 +21,8 @@ def pivots(bars):
                 continue
             turns.pop()
         turns.append(point)
-        if len(turns) >= 4:
-            yield turns[-4:]
+        if len(turns) >= count:
+            yield turns[-count:]
 
 
 def geometry(bars, points):

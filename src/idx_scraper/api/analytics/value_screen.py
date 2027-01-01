@@ -19,6 +19,7 @@ from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResp
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 from .double_patterns import doubles, regimes
 from .rectangles import rectangles
+from .shoulders import shoulders
 from .triangles import triangles
 
 PRICE_LOOKBACK = timedelta(days=180)
@@ -292,6 +293,9 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         signals = activity(history)
         pairs = doubles(history, latest=True)
         boxes = rectangles(history, latest=True)[:1]
+        latest_shoulders = {}
+        for pattern in shoulders(history, latest=True):
+            latest_shoulders.setdefault(pattern["kind"], pattern)
         latest_triangles = {}
         for triangle in triangles(history, latest=True):
             latest_triangles.setdefault(triangle["kind"], triangle)
@@ -300,7 +304,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             tags.append("Rectangle")
         tags.extend(
             name
-            for name, event in latest_triangles.items()
+            for name, event in (latest_triangles | latest_shoulders).items()
             if event["state"] in ("detected", "confirmed", "retest")
         )
         latest_pairs = {}
@@ -329,6 +333,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             doubles=list(latest_pairs.values()),
             rectangles=boxes,
             triangles=list(latest_triangles.values()),
+            shoulders=list(latest_shoulders.values()),
             tags=tags,
             checks=checks,
             **signals,
@@ -443,6 +448,7 @@ def chart_research(code, day, horizon):
         doubles=doubles(bars, index=market),
         rectangles=rectangles(bars, index=market),
         triangles=triangles(bars, index=market),
+        shoulders=shoulders(bars, index=market),
         activity=activity_history(bars),
         scenario=close_scenario(bars),
         projection=projection([b.close for b in bars], horizon),
