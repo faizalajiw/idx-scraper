@@ -37,6 +37,7 @@ class ResearchStock(BaseModel):
     change: float | None
     percent: float | None
     value: float | None
+    median_value_20: float | None = None
     ratio_type: Literal["PER", "PBV"]
     ratio: float | None
     per: float | None

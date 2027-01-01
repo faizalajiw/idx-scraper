@@ -2,7 +2,12 @@ from datetime import date, timedelta
 
 import pytest
 
-from idx_scraper.api.analytics.value_screen import PriceBar, _zone, fibonacci_pullback
+from idx_scraper.api.analytics.value_screen import (
+    PriceBar,
+    _median_value_20,
+    _zone,
+    fibonacci_pullback,
+)
 from idx_scraper.fundamentals import parse_snapshot
 
 
@@ -47,6 +52,20 @@ def test_fibonacci_uses_confirmed_higher_high_and_higher_low() -> None:
     assert result.swing_high_date == bars[18].day
     assert result.fib_low == pytest.approx(15.638)
     assert result.fib_high == pytest.approx(18.494)
+
+
+def test_liquidity_median_uses_exactly_the_latest_market_sessions() -> None:
+    start = date(2026, 11, 1)
+    bars = [
+        PriceBar(start + timedelta(days=i), 11, 9, 10, value=float(i + 1) * 1e8)
+        for i in range(24)
+    ]
+    sessions = [bar.day for bar in bars[-20:]]
+    assert _median_value_20(bars, sessions) == 1.45e9
+    assert _median_value_20(bars[:-1], sessions) is None
+    assert _median_value_20(bars[:13] + bars[14:], sessions) is None
+    for unknown in (None, 0, float("nan"), float("inf")):
+        assert _median_value_20([*bars[:-1], bars[-1]._replace(value=unknown)], sessions) is None
 
 
 @pytest.mark.parametrize("price,position", [(15, "below"), (18, "inside"), (21, "above")])

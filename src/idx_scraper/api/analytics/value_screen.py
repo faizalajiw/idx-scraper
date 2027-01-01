@@ -23,6 +23,7 @@ REPORT_MAX_AGE = timedelta(days=185)
 SNAPSHOT_MAX_AGE = timedelta(days=75)
 SWING_SIDE = 3
 MIN_INDUSTRY_MEMBERS = 3
+LIQUIDITY_SESSIONS = 20
 
 
 class PriceBar(NamedTuple):
@@ -185,6 +186,16 @@ def _empty(day: date | None, snapshot: date | None = None) -> ValueScreenRespons
     )
 
 
+def _median_value_20(history: list[PriceBar], sessions: list[date]) -> float | None:
+    window = history[-LIQUIDITY_SESSIONS:]
+    if len(sessions) != LIQUIDITY_SESSIONS or [bar.day for bar in window] != sessions:
+        return None
+    values = [bar.value for bar in window if bar.value is not None]
+    if len(values) != LIQUIDITY_SESSIONS or any(not isfinite(v) or v <= 0 for v in values):
+        return None
+    return median(values)
+
+
 def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenResponse:
     with get_cursor() as cur:
         cur.execute(
@@ -255,6 +266,9 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             or {}
         )
 
+    sessions = sorted({bar.day for history in histories.values() for bar in history})[
+        -LIQUIDITY_SESSIONS:
+    ]
     matches = []
     universe = []
     for row in stocks:
@@ -300,6 +314,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             change=close - prev if prev and prev > 0 else None,
             percent=(close / prev - 1) * 100 if prev and prev > 0 else None,
             value=row["value"],
+            median_value_20=_median_value_20(history, sessions),
             ratio_type=key[2],
             ratio=ratio,
             per=per,
