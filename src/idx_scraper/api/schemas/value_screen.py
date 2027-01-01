@@ -22,6 +22,7 @@ class ValueScreenRow(BaseModel):
 
 
 class ResearchStock(BaseModel):
+    triangles: list[dict] = Field(default_factory=list)
     rectangles: list[dict] = Field(default_factory=list)
     doubles: list[dict] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)

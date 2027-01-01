@@ -19,6 +19,7 @@ from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResp
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 from .double_patterns import doubles, regimes
 from .rectangles import rectangles
+from .triangles import triangles
 
 PRICE_LOOKBACK = timedelta(days=180)
 REPORT_MAX_AGE = timedelta(days=185)
@@ -291,9 +292,17 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         signals = activity(history)
         pairs = doubles(history, latest=True)
         boxes = rectangles(history, latest=True)[:1]
+        latest_triangles = {}
+        for triangle in triangles(history, latest=True):
+            latest_triangles.setdefault(triangle["kind"], triangle)
         tags = [event["label"] for event in detect(history)] + patterns(history)
         if boxes and boxes[0]["state"] in ("detected", "confirmed", "retest"):
             tags.append("Rectangle")
+        tags.extend(
+            name
+            for name, event in latest_triangles.items()
+            if event["state"] in ("detected", "confirmed", "retest")
+        )
         latest_pairs = {}
         for pair in pairs:
             latest_pairs.setdefault(pair["kind"], pair)
@@ -319,6 +328,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         stock = ResearchStock(
             doubles=list(latest_pairs.values()),
             rectangles=boxes,
+            triangles=list(latest_triangles.values()),
             tags=tags,
             checks=checks,
             **signals,
@@ -432,6 +442,7 @@ def chart_research(code, day, horizon):
         events=events,
         doubles=doubles(bars, index=market),
         rectangles=rectangles(bars, index=market),
+        triangles=triangles(bars, index=market),
         activity=activity_history(bars),
         scenario=close_scenario(bars),
         projection=projection([b.close for b in bars], horizon),

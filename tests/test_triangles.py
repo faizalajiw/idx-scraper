@@ -1,0 +1,67 @@
+from datetime import date, timedelta
+
+import pytest
+
+from idx_scraper.api.analytics.triangles import triangles
+from idx_scraper.api.analytics.value_screen import PriceBar
+
+
+def sample(dh, dl, *closes):
+    bars = []
+    for i in range(23):
+        high = 120 + dh * i - (0 if i in (2, 14) else 2)
+        low = 100 + dl * i + (0 if i in (8, 20) else 2)
+        bars.append(PriceBar(date(2026, 1, 1) + timedelta(days=i), high, low, (high + low) / 2))
+    for c in closes:
+        bars.append(PriceBar(bars[-1].day + timedelta(days=1), c + 1, c - 1, c, c, 100, 5000))
+    return bars
+
+
+@pytest.mark.parametrize(
+    ("dh", "dl", "name"),
+    [(0, 0.5, "Ascending"), (-0.5, 0, "Descending"), (-0.25, 0.25, "Symmetrical")],
+)
+@pytest.mark.parametrize(("price", "direction"), [(121, "up"), (99, "down")])
+def test_both_breakout_directions(dh, dl, name, price, direction):
+    bars = sample(dh, dl, price)
+    assert not triangles(bars[:22])
+    candidate = triangles(bars[:23])[0]
+    assert candidate["state"] == "detected" and candidate["detected"] == bars[22].day
+    event = triangles(bars)[0]
+    assert event["kind"] == name + " triangle"
+    assert event["direction"] == direction and event["state"] == "confirmed"
+    assert event["points"] == candidate["points"]
+    assert event["high"] == pytest.approx(120 + 23 * dh)
+    assert event["low"] == pytest.approx(100 + 23 * dl)
+
+
+def test_moving_edge_wick_retest_and_failed_breakout():
+    bars = sample(-0.5, 0, 108.5, 109, 108, 106)
+    assert triangles(bars[:24])[0]["state"] == "detected"
+    assert triangles(bars[:25])[0]["state"] == "confirmed"
+    assert triangles(bars[:26])[0]["state"] == "retest"
+    assert triangles(bars)[0]["state"] == "failed"
+
+
+def test_apex_and_timeout():
+    event = triangles(sample(-0.4, 0.4, 110, 110, 121))[0]
+    assert event["state"] == "expired" and "confirmed" not in event
+    assert event["end"] < event["changed"]
+    assert triangles(sample(-0.25, 0.25, *[110] * 10, 121))[0]["state"] == "expired"
+
+
+def test_reject_parallel_wedge_and_broken_range():
+    for dh, dl in [(0, 0), (0.2, 0.4), (-0.4, -0.2), (0.2, -0.2)]:
+        assert not triangles(sample(dh, dl))
+    bars = sample(0, 0.5)
+    bars[-1] = bars[-1]._replace(high=122, close=121)
+    assert not triangles(bars)
+
+
+def test_forward_outcome_and_screener():
+    bars = sample(0, 0.5, 122, 125, 126, 127, 128, 130)
+    event = triangles(bars, index={bars[23].day: "up"})[0]
+    assert event["returns"] == {"5": pytest.approx(130 / 125)}
+    assert event["market"] == "up"
+    assert "returns" not in triangles(bars, latest=True)[0]
+    assert not triangles(sample(0, 0.5, *[122] * 21), latest=True)

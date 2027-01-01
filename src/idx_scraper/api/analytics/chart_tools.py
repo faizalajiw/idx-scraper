@@ -74,13 +74,8 @@ def patterns(bars):
             return (b / a - 1) / (j - i) if min(a, b) <= mid <= max(a, b) else None
 
         top, bottom = slope(highs), slope(lows)
-        if top is not None and bottom is not None and top < bottom:
-            if abs(top) <= 0.0005 and bottom > 0.001:
-                found.append("Ascending triangle")
-            if abs(bottom) <= 0.0005 and top < -0.001:
-                found.append("Descending triangle")
-            if top < bottom < -0.0005:
-                found.append("Falling wedge")
+        if top is not None and bottom is not None and top < bottom < -0.0005:
+            found.append("Falling wedge")
     prior = window[-21:-1]
     ceiling = max(b.high for b in prior)
     if ceiling / min(b.low for b in prior) <= 1.1 and window[-1].close > ceiling:
