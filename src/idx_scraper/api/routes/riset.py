@@ -15,6 +15,7 @@ from idx_scraper import news
 
 from .. import analytics
 from ..analytics.target_timing import add_target_timing
+from ..analytics.top_picks_journal import load_journal
 from ..analytics.value_screen import chart_research, get_value_screen
 from ..cache import research_cache_once
 from ..database import get_cursor
@@ -31,11 +32,17 @@ from ..schemas.value_screen import ValueScreenResponse
 from ._shared import Router
 
 route = Router()
+STATE_DIR = Path("/app/state")
+
+
+@route.get("/api/screener/top-picks-journal")
+def top_picks_journal() -> JSONResponse:
+    return JSONResponse(load_journal(STATE_DIR), headers={"Cache-Control": "no-store"})
 
 
 @route.get("/api/screener/top-picks-trial")
 def top_picks_trial() -> JSONResponse:
-    snapshot = Path("/app/state/top-picks-trial.json")
+    snapshot = STATE_DIR / "top-picks-trial.json"
     if not snapshot.is_file():
         raise HTTPException(404, "Snapshot uji coba belum tersedia")
     raw = snapshot.read_bytes()

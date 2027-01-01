@@ -89,6 +89,7 @@ riset.route.register(
         "/api/cache/clear",
         "/api/screener/value",
         "/api/screener/top-picks-trial",
+        "/api/screener/top-picks-journal",
         "/api/chart-tools/{code}",
     },
 )

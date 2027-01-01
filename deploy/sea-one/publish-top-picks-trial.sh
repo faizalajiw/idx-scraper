@@ -11,4 +11,8 @@ fi
 snapshot=$(mktemp "$state_dir/.top-picks-trial.XXXXXX")
 trap 'rm -f -- "$snapshot"' EXIT
 cp -- "$trial_dir/result.json" "$snapshot"
+if [ -f "$state_dir/top-picks-trial.json" ]; then
+    /usr/bin/python3 "$(dirname -- "$0")/archive-top-picks.py" "$state_dir/top-picks-trial.json" "$state_dir"
+fi
+/usr/bin/python3 "$(dirname -- "$0")/archive-top-picks.py" "$snapshot" "$state_dir"
 mv -f -- "$snapshot" "$state_dir/top-picks-trial.json"

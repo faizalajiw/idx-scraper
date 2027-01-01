@@ -18,6 +18,15 @@ The Windows task `Market Labs Local Closing` is disabled. Its scripts are retain
 
 Keep `.env`, SSH keys, database dumps, application state, logs and snapshot CSVs outside Git. The VPS contains its own credentials and persistent data volumes.
 
+## Top Picks journal
+
+The journal reads the current trial snapshot and one archived result per signal date under
+`state/top-picks-journal`. Back up this directory with the rest of the application state.
+Install `archive-top-picks.py` beside the installed trial publisher before updating that publisher
+from `publish-top-picks-trial.sh`. Keep the existing publisher arguments and schedule. The
+`--publish-only` argument seeds the archive from the existing published snapshot and trial result
+without running the trial evaluator. The application deployment timer does not install these files.
+
 ## Cloudflare Tunnel and Access
 
 The configured tunnel is `market-labs-sea-one`, ID `28e59ab1-595a-45ed-8865-fcc29b944eb0`. Its published application route matches `marketlabs.web.id` with every path and forwards requests to `http://100.117.130.117:3080`. Cloudflare manages the proxied DNS record pointing to `28e59ab1-595a-45ed-8865-fcc29b944eb0.cfargotunnel.com`. The assigned nameservers are `aida.ns.cloudflare.com` and `leonidas.ns.cloudflare.com`.
