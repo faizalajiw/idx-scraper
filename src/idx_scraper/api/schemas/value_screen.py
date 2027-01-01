@@ -22,6 +22,7 @@ class ValueScreenRow(BaseModel):
 
 
 class ResearchStock(BaseModel):
+    doubles: list[dict] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
     checks: dict[str, bool | None] = Field(default_factory=dict)
     flow: str | None = None

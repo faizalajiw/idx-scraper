@@ -67,16 +67,6 @@ def patterns(bars):
         if window[i].low == min(b.low for b in group) and window[i].low < window[i + 1].low:
             lows.append((i, window[i].low))
     found = []
-    for points, sign, label in [(highs, -1, "Double top"), (lows, 1, "Double bottom")]:
-        if len(points) < 2:
-            continue
-        (i, a), (j, b) = points[-2:]
-        if j - i >= 5 and j >= 30 and abs(a / b - 1) <= 0.015:
-            excursion = max(
-                (bar.high / b - 1 if sign > 0 else 1 - bar.low / b) for bar in window[i + 1 : j]
-            )
-            if excursion >= 0.03:
-                found.append(label)
     if len(highs) >= 3 and len(lows) >= 3:
 
         def slope(points):

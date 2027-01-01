@@ -17,6 +17,7 @@ from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResponse, ValueScreenRow
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
+from .double_patterns import doubles, regimes
 
 PRICE_LOOKBACK = timedelta(days=180)
 REPORT_MAX_AGE = timedelta(days=185)
@@ -287,7 +288,16 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         recent = history[-20:] if len(history) >= 20 else []
         prev = as_float(row["prev_close"])
         signals = activity(history)
+        pairs = doubles(history, latest=True)
         tags = [event["label"] for event in detect(history)] + patterns(history)
+        latest_pairs = {}
+        for pair in pairs:
+            latest_pairs.setdefault(pair["kind"], pair)
+        tags.extend(
+            name
+            for name, pair in latest_pairs.items()
+            if pair["state"] in ("detected", "confirmed", "retest")
+        )
         if (signals.get("value_ratio") or 0) >= 2:
             tags.append("Lonjakan nilai")
         checks = {
@@ -303,6 +313,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         if zone:
             checks["Zona Fibonacci"] = zone["position"] == "inside"
         stock = ResearchStock(
+            doubles=list(latest_pairs.values()),
             tags=tags,
             checks=checks,
             **signals,
@@ -372,6 +383,7 @@ def get_value_screen(lookback: int = 90, band: str = "61.8-78.6") -> ValueScreen
         f"{key}:{lookback}:{band}", lambda: _screen(day, period, lookback, band)
     ) or _empty(day, period)
     from ...intraday_latest import read_latest
+
     intraday = read_latest() if day < datetime.now(WIB).date() else {}
     return result.model_copy(
         update={"intraday": {code: IntradayQuote(**quote) for code, quote in intraday.items()}}
@@ -394,6 +406,13 @@ def chart_research(code, day, horizon):
                 return None
             actions.append((event["ex_date"], ratio))
         bars = _load_prices(cur, day, [code], {code: actions}, span).get(code, [])
+        cur.execute(
+            """select date, close::float8 as price from index_summary_daily
+            where code='COMPOSITE' and date between %s and %s and close>0
+            and extract(isodow from date)<=5 order by date""",
+            (day - span, day),
+        )
+        market = regimes(cur.fetchall())
     if not bars or bars[-1].day != day:
         return None
     recent = [bar for bar in bars if bar.day >= day - PRICE_LOOKBACK]
@@ -406,6 +425,7 @@ def chart_research(code, day, horizon):
         code=code,
         date=day,
         events=events,
+        doubles=doubles(bars, index=market),
         activity=activity_history(bars),
         scenario=close_scenario(bars),
         projection=projection([b.close for b in bars], horizon),
