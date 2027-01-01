@@ -46,6 +46,7 @@ def test_complete_closing_and_snapshot_skip_fetch(scheduler_module, monkeypatch,
     mod = scheduler_module
     day = date(2026, 12, 28)
     (tmp_path / f"{day}.csv").touch()
+    monkeypatch.setattr("idx_scraper.jobs.momentum_monitor.run", lambda day: {})
     monkeypatch.setattr(mod.snapshot_cone_p10, "OUTPUT", tmp_path)
     monkeypatch.setattr(mod, "stocks_complete", lambda _: True)
     monkeypatch.setattr(mod, "_eod_fresh_for", lambda _: (True, True))
@@ -61,6 +62,7 @@ def test_complete_closing_and_snapshot_skip_fetch(scheduler_module, monkeypatch,
 
 def test_missing_index_withholds_snapshot(scheduler_module, monkeypatch, tmp_path):
     mod = scheduler_module
+    monkeypatch.setattr("idx_scraper.jobs.momentum_monitor.run", lambda day: {})
     monkeypatch.setattr(mod.snapshot_cone_p10, "OUTPUT", tmp_path)
     monkeypatch.setattr(mod, "stocks_complete", lambda _: True)
     monkeypatch.setattr(mod, "_eod_fresh_for", lambda _: (True, False))
@@ -78,6 +80,7 @@ def test_snapshot_failure_retries_only_snapshot(scheduler_module, monkeypatch, t
     mod = scheduler_module
     day = date(2026, 12, 28)
     path = tmp_path / f"{day}.csv"
+    monkeypatch.setattr("idx_scraper.jobs.momentum_monitor.run", lambda day: {})
     monkeypatch.setattr(mod.snapshot_cone_p10, "OUTPUT", tmp_path)
     monkeypatch.setattr(mod, "stocks_complete", lambda _: True)
     monkeypatch.setattr(mod, "_eod_fresh_for", lambda _: (True, True))

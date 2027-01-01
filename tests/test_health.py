@@ -27,6 +27,17 @@ def _wib(y, m, d, hh=0, mm=0) -> datetime:
 # --------------------------------------------------------------------------- #
 
 
+def test_exchange_calendar_rollover(monkeypatch):
+    monkeypatch.setenv("IDX_HOLIDAYS", "2026-12-25")
+    assert date(2026, 12, 25) in parse_holidays()
+    assert len({d for d in parse_holidays() if d.year == 2027}) == 20
+    assert expected_trading_date(_wib(2027, 1, 2)) == date(2026, 12, 30)
+    assert expected_trading_date(_wib(2027, 1, 5)) == date(2027, 1, 4)
+    assert expected_trading_date(_wib(2027, 2, 5)) == date(2027, 2, 4)
+    assert expected_trading_date(_wib(2027, 3, 15)) == date(2027, 3, 5)
+    assert expected_trading_date(_wib(2027, 3, 16)) == date(2027, 3, 16)
+
+
 def test_weekday_is_itself():
     mon = _wib(2026, 10, 5)  # Senin
     assert mon.weekday() == 0

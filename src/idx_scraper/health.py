@@ -66,10 +66,23 @@ EOD_DEADLINE_MINUTE = int(os.getenv("IDX_EOD_DEADLINE_MINUTE", "30"))
 CONFIG_PROBLEMS: tuple[str, ...] = ("DATABASE_URL tidak di-set",)
 
 
+# BEI Peng-00169/BEI.POP/09-2026. IDX_HOLIDAYS tetap dapat menambah penutupan khusus.
+EXCHANGE_HOLIDAYS = frozenset(
+    date.fromisoformat(day)
+    for day in """
+    2026-12-31
+    2027-01-01 2027-01-05 2027-02-05
+    2027-03-08 2027-03-09 2027-03-10 2027-03-11 2027-03-12 2027-03-15 2027-03-25 2027-03-26
+    2027-05-06 2027-05-17 2027-05-18 2027-05-19 2027-05-20
+    2027-06-01 2027-08-17 2027-12-24 2027-12-31
+    """.split()
+)
+
+
 def parse_holidays(raw: str | None = None) -> set[date]:
     """Parse daftar libur bursa ISO (YYYY-MM-DD, dipisah koma) — entri rusak diabaikan."""
     if raw is None:
-        raw = os.getenv("IDX_HOLIDAYS", "")
+        return set(EXCHANGE_HOLIDAYS).union(parse_holidays(os.getenv("IDX_HOLIDAYS", "")))
     out: set[date] = set()
     for part in raw.split(","):
         part = part.strip()
