@@ -1,0 +1,14 @@
+[Unit]
+Description=Validate and import the IDX trading calendar
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/market-labs
+EnvironmentFile=/etc/market-labs-calendar.env
+Environment=OMP_THREAD_LIMIT=1
+ExecStart=/usr/bin/python3 -I /usr/local/lib/market-labs-calendar.py
+TimeoutStartSec=5min
+PrivateTmp=true

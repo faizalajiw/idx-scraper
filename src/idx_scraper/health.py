@@ -82,7 +82,9 @@ EXCHANGE_HOLIDAYS = frozenset(
 def parse_holidays(raw: str | None = None) -> set[date]:
     """Parse daftar libur bursa ISO (YYYY-MM-DD, dipisah koma) — entri rusak diabaikan."""
     if raw is None:
-        return set(EXCHANGE_HOLIDAYS).union(parse_holidays(os.getenv("IDX_HOLIDAYS", "")))
+        from .exchange_calendar import holidays
+
+        return holidays(EXCHANGE_HOLIDAYS).union(parse_holidays(os.getenv("IDX_HOLIDAYS", "")))
     out: set[date] = set()
     for part in raw.split(","):
         part = part.strip()
