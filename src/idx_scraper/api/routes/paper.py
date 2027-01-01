@@ -8,7 +8,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 from idx_scraper.watchlist_store import _env_path
 
@@ -21,6 +21,17 @@ Price = Annotated[int, Field(strict=True, ge=1, le=10_000_000)]
 BUY_BPS, SELL_BPS = 20, 30
 
 
+def normalize_setup(value: object) -> object:
+    if isinstance(value, str):
+        return " ".join(value.split()) or None
+    return value
+
+
+SetupTag = Annotated[
+    Annotated[str, Field(strict=True, max_length=40)] | None, BeforeValidator(normalize_setup)
+]
+
+
 class OpenPosition(BaseModel):
     id: UUID
     code: Annotated[str, Field(pattern=r"^[A-Z]{4}$")]
@@ -29,6 +40,7 @@ class OpenPosition(BaseModel):
     stop: Price | None = None
     target: Price | None = None
     note: Annotated[str, Field(max_length=1000)] = ""
+    setup_tag: SetupTag = None
 
     @model_validator(mode="after")
     def check_levels(self):
@@ -44,6 +56,10 @@ class ClosePosition(BaseModel):
     exit_note: Annotated[str, Field(max_length=1000)] = ""
 
 
+class UpdateSetup(BaseModel):
+    setup_tag: SetupTag
+
+
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     path = _env_path().with_name("paper-positions.sqlite3")
@@ -55,9 +71,18 @@ def connect() -> Iterator[sqlite3.Connection]:
                 lots INTEGER NOT NULL, entry_price INTEGER NOT NULL,
                 stop INTEGER, target INTEGER, note TEXT NOT NULL,
                 opened_at TEXT NOT NULL, exit_price INTEGER,
-                exit_note TEXT, closed_at TEXT, PRIMARY KEY(owner, id)
+                exit_note TEXT, closed_at TEXT, setup_tag TEXT, PRIMARY KEY(owner, id)
             )
         """)
+        if not any(
+            row["name"] == "setup_tag" for row in conn.execute("PRAGMA table_info(positions)")
+        ):
+            conn.execute("BEGIN IMMEDIATE")
+            if not any(
+                row["name"] == "setup_tag" for row in conn.execute("PRAGMA table_info(positions)")
+            ):
+                conn.execute("ALTER TABLE positions ADD COLUMN setup_tag TEXT")
+            conn.commit()
         yield conn
 
 
@@ -101,15 +126,26 @@ def open_position(payload: OpenPosition, owner: Owner) -> dict:
     with connect() as conn:
         conn.execute(
             """INSERT INTO positions
-               (owner,id,code,lots,entry_price,stop,target,note,opened_at)
-               VALUES (:owner,:id,:code,:lots,:entry_price,:stop,:target,:note,:opened_at)
+               (owner,id,code,lots,entry_price,stop,target,note,opened_at,setup_tag)
+               VALUES (:owner,:id,:code,:lots,:entry_price,:stop,:target,:note,:opened_at,:setup_tag)
                ON CONFLICT(owner,id) DO NOTHING""",
             dict(values, owner=account, opened_at=datetime.now(UTC).isoformat()),
         )
         row = find(conn, account, payload.id)
-        if any(row[k] != value for k, value in values.items()):
+        if any(row[k] != value for k, value in values.items() if k != "setup_tag"):
             raise HTTPException(409, "ID posisi sudah dipakai")
         return public_row(row)
+
+
+@route.put("/api/paper/positions/{position_id}/setup")
+def update_setup(position_id: UUID, payload: UpdateSetup, owner: Owner) -> dict:
+    account = owner or "local"
+    with connect() as conn:
+        conn.execute(
+            "UPDATE positions SET setup_tag=? WHERE owner=? AND id=?",
+            (payload.setup_tag, account, str(position_id)),
+        )
+        return public_row(find(conn, account, position_id))
 
 
 @route.put("/api/paper/positions/{position_id}/close")

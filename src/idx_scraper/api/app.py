@@ -83,7 +83,14 @@ emiten.route.register(
     },
 )
 aliran.route.register(app, paths={"/api/foreign-flow", "/api/smart-money/patterns"})
-paper.route.register(app, paths={"/api/paper/positions", "/api/paper/positions/{position_id}/close"})
+paper.route.register(
+    app,
+    paths={
+        "/api/paper/positions",
+        "/api/paper/positions/{position_id}/close",
+        "/api/paper/positions/{position_id}/setup",
+    },
+)
 riset.route.register(
     app,
     paths={
