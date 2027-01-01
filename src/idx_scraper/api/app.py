@@ -22,7 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .database import close_pool, init_pool
-from .routes import aliran, emiten, pasar, riset
+from .routes import aliran, emiten, paper, pasar, riset
 
 
 async def lifespan(app: FastAPI):
@@ -82,6 +82,7 @@ emiten.route.register(
     },
 )
 aliran.route.register(app, paths={"/api/foreign-flow", "/api/smart-money/patterns"})
+paper.route.register(app, paths={"/api/paper/positions", "/api/paper/positions/{position_id}/close"})
 riset.route.register(
     app,
     paths={

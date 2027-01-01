@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from uuid import uuid4
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -7,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from idx_scraper.api import watchlist_identity
-from idx_scraper.api.routes import emiten
+from idx_scraper.api.routes import emiten, paper
 
 
 def test_cloudflare_watchlists_are_isolated(monkeypatch, tmp_path):
@@ -56,8 +57,29 @@ def test_cloudflare_watchlists_are_isolated(monkeypatch, tmp_path):
     alerts = path + "/alerts"
     account = "/api/account"
     emiten.route.register(app, paths={account, path, path + "/{code}", alerts, alerts + "/{code}"})
+    journal = "/api/paper/positions"
+    paper.route.register(app, paths={journal, journal + "/{position_id}/close"})
     with TestClient(app) as client:
         a, b = headers("account-a"), headers("account-b")
+        assert client.get(journal).status_code == 401
+        order = dict(id=str(uuid4()), code="BBCA", lots=1, entry_price=1000, stop=950, target=1100)
+        assert client.post(journal, headers=a, json={**order, "stop": 1000}).status_code == 422
+        opened = client.post(journal, headers=a, json=order)
+        assert opened.status_code == 201
+        assert opened.headers["Cache-Control"] == "private, no-store"
+        assert client.post(journal, headers=a, json=order).json() == opened.json()
+        assert len(client.get(journal, headers=a).json()) == 1
+        assert client.get(journal, headers=b).json() == []
+        close_path = f"{journal}/{order['id']}/close"
+        close = dict(exit_price=1100, exit_note="Target")
+        assert client.put(close_path, headers=b, json=close).status_code == 404
+        settled = client.put(close_path, headers=a, json=close)
+        assert settled.status_code == 200
+        assert settled.json()["net_pnl_cents"] == 947000
+        assert client.put(close_path, headers=a, json=close).json() == settled.json()
+        assert (
+            client.put(close_path, headers=a, json={**close, "exit_price": 1101}).status_code == 409
+        )
         assert (
             client.get(
                 account, headers={"Cf-Access-Authenticated-User-Email": "fake@example.com"}
