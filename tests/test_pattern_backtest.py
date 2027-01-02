@@ -35,3 +35,17 @@ def test_portfolio_compounds_and_skips_overlapping_and_incomplete_trades():
     assert round(result["equity"], 3) == 1036.816
     assert round(result["drawdown"], 2) == 5.4
     assert round(result["ihsg"], 3) == 1019.902
+    assert result["matched"] == 2
+    partial = simulate(
+        {"AAA": prices},
+        [("AAA", confirm), ("AAA", prices[1].day)],
+        {b.day: 100 + i for i, b in enumerate(prices[:2])},
+        bars=2,
+        stop=5,
+        reward=2,
+        cost=0.4,
+        capital=1000,
+    )
+    assert partial["matched"] == 1
+    assert partial["ihsg"] == 1010
+    assert partial["matched_equity"] == 1096

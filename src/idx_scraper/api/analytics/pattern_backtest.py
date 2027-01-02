@@ -30,7 +30,8 @@ def simulate(histories, signals, index, *, bars, stop, reward, cost, capital):
 
     equity = peak = capital
     drawdown = 0.0
-    benchmark = capital
+    benchmark = matched_equity = capital
+    matched = 0
     trades = []
     skipped = 0
     reasons = Counter()
@@ -41,11 +42,10 @@ def simulate(histories, signals, index, *, bars, stop, reward, cost, capital):
         day, price, holding, reason = exit_trade(window, stop, reward)
         net = max(-1, price / window[0].open - 1 - cost / 100)
         equity *= 1 + net
-        if benchmark is not None:
-            if entry_day in index and day in index:
-                benchmark *= index[day] / index[entry_day]
-            else:
-                benchmark = None
+        if entry_day in index and day in index:
+            matched += 1
+            matched_equity *= 1 + net
+            benchmark *= index[day] / index[entry_day]
         peak = max(peak, equity)
         drawdown = max(drawdown, (1 - equity / peak) * 100)
         reasons[reason] += 1
@@ -73,7 +73,9 @@ def simulate(histories, signals, index, *, bars, stop, reward, cost, capital):
         capital=capital,
         equity=equity,
         drawdown=drawdown,
-        ihsg=benchmark if trades else None,
+        ihsg=benchmark if matched else None,
+        matched_equity=matched_equity if matched else None,
+        matched=matched,
         win_rate=100 * sum(v > 0 for v in returns) / len(trades) if trades else None,
         expectancy=mean(returns) if trades else None,
         holding=mean(t["holding"] for t in trades) if trades else None,
