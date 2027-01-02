@@ -25,6 +25,7 @@ from .pattern_backtest import simulate
 from .pattern_lab import LIVE, confluence, market_regimes, research_panel
 from .rectangles import rectangles
 from .rounding import roundings
+from .sector_rotation import sector_rotation
 from .shoulders import shoulders
 from .smart_ranking import calibrate, rank_stocks
 from .triangles import line_patterns
@@ -278,9 +279,8 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             or {}
         )
 
-    sessions = sorted({bar.day for history in histories.values() for bar in history})[
-        -LIQUIDITY_SESSIONS:
-    ]
+    all_sessions = sorted({bar.day for history in histories.values() for bar in history})
+    sessions = all_sessions[-LIQUIDITY_SESSIONS:]
     matches = []
     universe = []
     for row in stocks:
@@ -449,6 +449,9 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         sectors=sorted({s.sector for s in universe if s.sector}),
         rows=matches,
         universe=universe,
+        rotation=sector_rotation(universe, histories, all_sessions)
+        if all_sessions and all_sessions[-1] == day
+        else [],
     )
 
 

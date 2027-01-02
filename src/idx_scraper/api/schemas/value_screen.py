@@ -81,6 +81,7 @@ class IntradayQuote(BaseModel):
 
 
 class ValueScreenResponse(BaseModel):
+    rotation: list[dict] = Field(default_factory=list)
     intraday: dict[str, IntradayQuote] = Field(default_factory=dict)
     price_date: date | None
     fundamentals_date: date | None
