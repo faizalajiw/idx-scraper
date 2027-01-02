@@ -23,7 +23,7 @@ from .flags import pole_patterns
 from .rectangles import rectangles
 from .rounding import roundings
 from .shoulders import shoulders
-from .triangles import converging_patterns
+from .triangles import trend_patterns
 from .triples import triples
 
 PRICE_LOOKBACK = timedelta(days=180)
@@ -316,7 +316,10 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         latest_shoulders = {}
         for pattern in shoulders(history, latest=True):
             latest_shoulders.setdefault(pattern["kind"], pattern)
-        triangles, wedges = converging_patterns(history, latest=True)
+        triangles, wedges, channels = trend_patterns(history, latest=True)
+        latest_channels = {}
+        for channel in channels:
+            latest_channels.setdefault(channel["kind"], channel)
         latest_wedges = {}
         for wedge in wedges:
             latest_wedges.setdefault(wedge["kind"], wedge)
@@ -331,6 +334,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             for name, event in (
                 latest_triangles
                 | latest_wedges
+                | latest_channels
                 | latest_shoulders
                 | latest_flags
                 | latest_pennants
@@ -367,6 +371,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             rectangles=boxes,
             triangles=list(latest_triangles.values()),
             wedges=list(latest_wedges.values()),
+            channels=list(latest_channels.values()),
             shoulders=list(latest_shoulders.values()),
             cups=list(latest_cups.values()),
             triples=list(latest_triples.values()),
@@ -481,7 +486,7 @@ def chart_research(code, day, horizon):
         for event in detect(recent[i - 22 : i])
     ]
     flags, pennants = pole_patterns(bars, index=market)
-    triangles, wedges = converging_patterns(bars, index=market)
+    triangles, wedges, channels = trend_patterns(bars, index=market)
     return dict(
         code=code,
         date=day,
@@ -490,6 +495,7 @@ def chart_research(code, day, horizon):
         rectangles=rectangles(bars, index=market),
         triangles=triangles,
         wedges=wedges,
+        channels=channels,
         shoulders=shoulders(bars, index=market),
         cups=cups(bars, index=market),
         triples=triples(bars, index=market),

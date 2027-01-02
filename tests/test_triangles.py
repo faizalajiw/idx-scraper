@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from idx_scraper.api.analytics.triangles import converging_patterns, triangles
+from idx_scraper.api.analytics.triangles import converging_patterns, trend_patterns, triangles
 from idx_scraper.api.analytics.value_screen import PriceBar
 
 
@@ -97,3 +97,38 @@ def test_wedge_touch_retest_failure_and_expiration():
     assert converging_patterns(sample(-0.2, -0.4))[1] == []
     event = converging_patterns(sample(0.2, 0.4, *([120] * 10)))[1][0]
     assert event["state"] == "expired"
+
+
+@pytest.mark.parametrize(
+    ("slope", "kind"), [(0.25, "Ascending channel"), (-0.25, "Descending channel")]
+)
+@pytest.mark.parametrize(("price", "direction"), [(130, "up"), (90, "down")])
+def test_channel_directions_and_history(slope, kind, price, direction):
+    bars = sample(slope, slope, price, *([price] * 5))
+    bars[:23] = [b._replace(volume=50) for b in bars[:23]]
+    assert trend_patterns(bars[:22]) == ([], [], [])
+    triangles_found, wedges, channels = trend_patterns(bars[:23])
+    assert not triangles_found and not wedges
+    candidate = channels[0]
+    assert candidate["kind"] == kind and candidate["state"] == "detected"
+    event = trend_patterns(bars)[2][0]
+    assert event["direction"] == direction and event["breakout_volume"] == 2
+    assert event["points"] == candidate["points"]
+    assert event["high"] == pytest.approx(120 + 23 * slope)
+    assert event["low"] == pytest.approx(100 + 23 * slope)
+    assert event["returns"]["5"] == 1
+    recent = trend_patterns(bars, latest=True)[2][0]
+    assert all(event[key] == value for key, value in recent.items())
+
+
+def test_parallel_fit_wick_retest_and_timeout():
+    event = trend_patterns(sample(0.25, 0.27))[2][0]
+    assert event["high"] - event["low"] == pytest.approx(event["start_high"] - event["start_low"])
+    for dh, dl in [(0, 0), (0.2, 0.4), (-0.4, -0.2), (-0.2, 0.2), (0.4, 0.2)]:
+        assert not trend_patterns(sample(dh, dl))[2]
+    bars = sample(0.25, 0.25, 125.75, 128, 127, 125)
+    assert trend_patterns(bars[:24])[2][0]["state"] == "detected"
+    assert trend_patterns(bars[:25])[2][0]["state"] == "confirmed"
+    assert trend_patterns(bars[:26])[2][0]["state"] == "retest"
+    assert trend_patterns(bars)[2][0]["state"] == "failed"
+    assert trend_patterns(sample(0.25, 0.25, *([114] * 10)))[2][0]["state"] == "expired"

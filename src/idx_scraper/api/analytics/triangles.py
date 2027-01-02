@@ -1,4 +1,4 @@
-"""Daily triangles and wedges. Freeze both lines once the fourth pivot becomes observable."""
+"""Daily triangles, wedges and channels. Freeze both lines once the fourth pivot becomes observable."""
 
 from .double_patterns import outcome
 
@@ -38,7 +38,19 @@ def geometry(bars, points):
         lines[top] = (a - slope * (i - start), slope)
     (high, dh), (low, dl) = lines[True], lines[False]
     flat = bars[t].close * 0.0005
-    if abs(dh) <= flat and dl >= 2 * flat:
+    spread = abs(dh - dl)
+    parallel = (
+        dh * dl > 0
+        and min(abs(dh), abs(dl)) >= 2 * flat
+        and spread <= 0.25 * max(abs(dh), abs(dl))
+        and spread * (t - start) <= min(0.12 * (high - low), 0.02 * bars[t].close)
+    )
+    if parallel:
+        kind = "Ascending channel" if dh > 0 else "Descending channel"
+        dh = dl = (dh + dl) / 2
+        high = max(price - (i - start) * dh for i, top, price in points if top)
+        low = min(price - (i - start) * dl for i, top, price in points if not top)
+    elif abs(dh) <= flat and dl >= 2 * flat:
         kind = "Ascending triangle"
     elif abs(dl) <= flat and dh <= -2 * flat:
         kind = "Descending triangle"
@@ -52,7 +64,9 @@ def geometry(bars, points):
         return None
     width = high - low
     remaining = width + (dh - dl) * (t - start)
-    if low <= 0 or width < low * 0.03 or not 0 < remaining <= 0.85 * width or remaining <= dl - dh:
+    if low <= 0 or width < low * 0.03:
+        return None
+    if not parallel and (not 0 < remaining <= 0.85 * width or remaining <= dl - dh):
         return None
     for n, bar in enumerate(bars[start : t + 1]):
         ceiling, floor = high + n * dh, low + n * dl
@@ -70,6 +84,11 @@ def triangles(bars, *, latest=False, index=None):
 
 
 def converging_patterns(bars, *, latest=False, index=None):
+    return trend_patterns(bars, latest=latest, index=index)[:2]
+
+
+def trend_patterns(bars, *, latest=False, index=None):
+    channels = []
     triangles_found = []
     wedges = []
     last = {}
@@ -113,7 +132,7 @@ def converging_patterns(bars, *, latest=False, index=None):
                 confirmed=bars[k].day,
                 changed=bars[k].day,
             )
-            if kind.endswith("wedge") and k >= 20:
+            if kind.endswith(("wedge", "channel")) and k >= 20:
                 volumes = [bar.volume for bar in bars[k - 20 : k]]
                 if bars[k].volume is not None and all(v is not None and v > 0 for v in volumes):
                     event["breakout_volume"] = bars[k].volume * 20 / sum(volumes)
@@ -130,8 +149,10 @@ def converging_patterns(bars, *, latest=False, index=None):
                 event.update(outcome(bars, k, index or {}))
                 event["followed3"] = event["followed3"] and upper + 3 * dh > lower + 3 * dl + 1e-8
             break
-        if kind.endswith("wedge"):
+        if kind.endswith("channel"):
+            channels.append(event)
+        elif kind.endswith("wedge"):
             wedges.append(event)
         else:
             triangles_found.append(event)
-    return triangles_found[::-1], wedges[::-1]
+    return triangles_found[::-1], wedges[::-1], channels[::-1]
