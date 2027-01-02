@@ -23,6 +23,7 @@ from .flags import pole_patterns
 from .rectangles import rectangles
 from .shoulders import shoulders
 from .triangles import converging_patterns
+from .triples import triples
 
 PRICE_LOOKBACK = timedelta(days=180)
 REPORT_MAX_AGE = timedelta(days=185)
@@ -302,6 +303,9 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         latest_flags = {}
         for flag in flags:
             latest_flags.setdefault(flag["kind"], flag)
+        latest_triples = {}
+        for triple in triples(history, latest=True):
+            latest_triples.setdefault(triple["kind"], triple)
         latest_cups = {}
         for cup in cups(history, latest=True):
             latest_cups.setdefault(cup["kind"], cup)
@@ -327,6 +331,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
                 | latest_flags
                 | latest_pennants
                 | latest_cups
+                | latest_triples
             ).items()
             if event["state"] in ("detected", "confirmed", "retest")
         )
@@ -359,6 +364,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             wedges=list(latest_wedges.values()),
             shoulders=list(latest_shoulders.values()),
             cups=list(latest_cups.values()),
+            triples=list(latest_triples.values()),
             flags=list(latest_flags.values()),
             pennants=list(latest_pennants.values()),
             tags=tags,
@@ -480,6 +486,7 @@ def chart_research(code, day, horizon):
         wedges=wedges,
         shoulders=shoulders(bars, index=market),
         cups=cups(bars, index=market),
+        triples=triples(bars, index=market),
         flags=flags,
         pennants=pennants,
         activity=activity_history(bars),
