@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from idx_scraper.api.analytics.flags import flags
+from idx_scraper.api.analytics.flags import flags, pole_patterns
 from idx_scraper.api.analytics.value_screen import PriceBar
 
 
@@ -50,3 +50,41 @@ def test_rejections():
     bars = sample()
     bars[0] = bars[0]._replace(close=115)
     assert not flags(bars)
+
+
+def pennant(*tail, bear=False, volume=150, slope=0.4):
+    bars = sample(*tail, bear=bear, volume=volume)
+    mid = 85 if bear else 115
+    for i in range(5):
+        radius = 4 - i * slope
+        bars[i + 6] = bars[i + 6]._replace(high=mid + radius, low=mid - radius, close=mid, open=mid)
+    return bars
+
+
+@pytest.mark.parametrize("bear", [False, True])
+def test_pennant_history_and_retest(bear):
+    bars = pennant(117, 118, 117, 115, 115, 116, 116, bear=bear)
+    assert pole_patterns(bars[:10]) == ([], [])
+    assert not pole_patterns(sample(bear=bear))[1]
+    assert not flags(bars[:11])
+    event = pole_patterns(bars[:11])[1][0]
+    assert event["kind"] == ("Bearish pennant" if bear else "Bullish pennant")
+    assert event["high"] - event["low"] == pytest.approx(4.8)
+    assert pole_patterns(bars[:12])[1][0]["state"] == "detected"
+    confirmed = pole_patterns(bars[:13])[1][0]
+    assert confirmed["direction"] == ("down" if bear else "up")
+    assert confirmed["breakout_volume"] == 1.5
+    assert pole_patterns(bars[:14])[1][0]["state"] == "retest"
+    final = pole_patterns(bars)[1][0]
+    assert final["state"] == "failed"
+    assert final["returns"]["5"] == bars[17].close / bars[13].open
+    recent = pole_patterns(bars, latest=True)[1][0]
+    assert all(final[key] == value for key, value in recent.items())
+
+
+def test_pennant_volume_direction_and_apex():
+    assert pole_patterns(pennant(118, volume=100))[1][0]["state"] == "invalid"
+    assert pole_patterns(pennant(112))[1][0]["state"] == "invalid"
+    assert pole_patterns(pennant(115, 115, 120, slope=0.6))[1][0]["state"] == "expired"
+    assert pole_patterns(pennant(*([115] * 5), 120))[1][0]["state"] == "expired"
+    assert not pole_patterns(pennant(slope=0.8))[1]

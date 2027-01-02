@@ -18,7 +18,7 @@ from ..database import get_cursor
 from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResponse, ValueScreenRow
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 from .double_patterns import doubles, regimes
-from .flags import flags
+from .flags import pole_patterns
 from .rectangles import rectangles
 from .shoulders import shoulders
 from .triangles import converging_patterns
@@ -294,8 +294,12 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         signals = activity(history)
         pairs = doubles(history, latest=True)
         boxes = rectangles(history, latest=True)[:1]
+        flags, pennants = pole_patterns(history, latest=True)
+        latest_pennants = {}
+        for pennant in pennants:
+            latest_pennants.setdefault(pennant["kind"], pennant)
         latest_flags = {}
-        for flag in flags(history, latest=True):
+        for flag in flags:
             latest_flags.setdefault(flag["kind"], flag)
         latest_shoulders = {}
         for pattern in shoulders(history, latest=True):
@@ -313,7 +317,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         tags.extend(
             name
             for name, event in (
-                latest_triangles | latest_wedges | latest_shoulders | latest_flags
+                latest_triangles | latest_wedges | latest_shoulders | latest_flags | latest_pennants
             ).items()
             if event["state"] in ("detected", "confirmed", "retest")
         )
@@ -346,6 +350,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             wedges=list(latest_wedges.values()),
             shoulders=list(latest_shoulders.values()),
             flags=list(latest_flags.values()),
+            pennants=list(latest_pennants.values()),
             tags=tags,
             checks=checks,
             **signals,
@@ -453,6 +458,7 @@ def chart_research(code, day, horizon):
         for i in range(max(22, len(recent) - 29), len(recent) + 1)
         for event in detect(recent[i - 22 : i])
     ]
+    flags, pennants = pole_patterns(bars, index=market)
     triangles, wedges = converging_patterns(bars, index=market)
     return dict(
         code=code,
@@ -463,7 +469,8 @@ def chart_research(code, day, horizon):
         triangles=triangles,
         wedges=wedges,
         shoulders=shoulders(bars, index=market),
-        flags=flags(bars, index=market),
+        flags=flags,
+        pennants=pennants,
         activity=activity_history(bars),
         scenario=close_scenario(bars),
         projection=projection([b.close for b in bars], horizon),
