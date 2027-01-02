@@ -16,7 +16,12 @@ from idx_scraper import news
 from .. import analytics
 from ..analytics.target_timing import add_target_timing
 from ..analytics.top_picks_journal import load_journal
-from ..analytics.value_screen import chart_research, get_value_screen, pattern_ranking
+from ..analytics.value_screen import (
+    chart_research,
+    get_value_screen,
+    pattern_backtest,
+    pattern_ranking,
+)
 from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas import (
@@ -111,6 +116,23 @@ def pattern_performance():
         f"pattern-ranking:{screen.price_date}:{screen.fundamentals_date}",
         lambda: pattern_ranking(screen),
         ttl=3600,
+    )
+
+
+@route.get("/api/screener/pattern-backtest")
+def backtest(
+    kind: str = Query(min_length=1, max_length=40),
+    bars: int = Query(10, ge=5, le=20, multiple_of=5),
+    stop: float = Query(5, ge=0.5, le=30),
+    reward: float = Query(2, ge=0.5, le=5),
+    cost: float = Query(0.4, ge=0, le=5),
+    capital: int = Query(10_000_000, ge=100_000, le=1_000_000_000),
+):
+    screen = get_value_screen()
+    if not screen.price_date or not screen.universe:
+        raise HTTPException(404, "Data pola belum tersedia")
+    return pattern_backtest(
+        screen, kind, bars=bars, stop=stop, reward=reward, cost=cost, capital=capital
     )
 
 

@@ -100,5 +100,6 @@ riset.route.register(
         "/api/screener/top-picks-journal",
         "/api/chart-tools/{code}",
         "/api/screener/pattern-ranking",
+        "/api/screener/pattern-backtest",
     },
 )

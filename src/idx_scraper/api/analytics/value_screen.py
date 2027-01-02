@@ -21,6 +21,7 @@ from .cups import cups
 from .double_patterns import doubles, regimes
 from .flags import pole_patterns
 from .formations import formations
+from .pattern_backtest import simulate
 from .rectangles import rectangles
 from .rounding import roundings
 from .shoulders import shoulders
@@ -552,9 +553,8 @@ def performance(histories, start):
     return rows
 
 
-def pattern_ranking(screen):
+def active_pattern_histories(screen):
     day = screen.price_date
-    start = day - timedelta(days=89)
     codes = [row.code for row in screen.universe]
 
     def load():
@@ -575,6 +575,63 @@ def pattern_ranking(screen):
             return _load_prices(cur, day, [c for c in codes if c not in excluded], actions)
 
     histories = research_cache_once(f"value-history:{day}:{screen.fundamentals_date}", load) or {}
-    eligible = [c for c in codes if histories.get(c) and histories[c][-1].day == day]
-    rows = performance(((c, pattern_history(histories[c], {})) for c in eligible), start)
-    return dict(date=day, start=start, stocks=len(eligible), rows=rows)
+    return {c: histories[c] for c in codes if histories.get(c) and histories[c][-1].day == day}
+
+
+def active_pattern_signals(screen, histories):
+    start = screen.price_date - timedelta(days=89)
+    return {
+        code: {
+            k: [e for e in events if e.get("confirmed") and e["confirmed"] >= start]
+            for k, events in pattern_history(history, {}).items()
+        }
+        for code, history in histories.items()
+    }
+
+
+def cached_pattern_signals(screen, histories):
+    return (
+        research_cache_once(
+            f"pattern-signals:{screen.price_date}:{screen.fundamentals_date}",
+            lambda: active_pattern_signals(screen, histories),
+            ttl=3600,
+        )
+        or {}
+    )
+
+
+def pattern_ranking(screen):
+    day = screen.price_date
+    start = day - timedelta(days=89)
+    histories = active_pattern_histories(screen)
+    rows = performance(cached_pattern_signals(screen, histories).items(), start)
+    return dict(date=day, start=start, stocks=len(histories), rows=rows)
+
+
+def pattern_backtest(screen, kind, **settings):
+    day = screen.price_date
+    start = day - timedelta(days=89)
+    histories = active_pattern_histories(screen)
+    signals = {
+        (code, event["confirmed"])
+        for code, groups in cached_pattern_signals(screen, histories).items()
+        if code in histories
+        for events in groups.values()
+        for event in events
+        if event["kind"] == kind
+    }
+    with get_cursor() as cur:
+        cur.execute(
+            """select date, close::float8 as price from index_summary_daily
+            where code='COMPOSITE' and date between %s and %s and close>0
+            order by date""",
+            (start, day),
+        )
+        index = {row["date"]: row["price"] for row in cur.fetchall()}
+    return dict(
+        date=day,
+        start=start,
+        stocks=len(histories),
+        signals=len(signals),
+        **simulate(histories, signals, index, **settings),
+    )
