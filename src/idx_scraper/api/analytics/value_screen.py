@@ -16,6 +16,7 @@ from ...timeutil import WIB
 from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResponse, ValueScreenRow
+from .breakout_confirmation import breakout_evaluator
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 from .cups import cups
 from .double_patterns import doubles, regimes
@@ -281,6 +282,9 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
 
     all_sessions = sorted({bar.day for history in histories.values() for bar in history})
     sessions = all_sessions[-LIQUIDITY_SESSIONS:]
+    breakout = breakout_evaluator(
+        histories, {row["code"]: (row["sector"] or "").strip() for row in stocks}, all_sessions
+    )
     matches = []
     universe = []
     for row in stocks:
@@ -397,6 +401,11 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             ):
                 scores[name] = score["score"]
         stock = ResearchStock(
+            breakout_confirmation={
+                name: confirmation
+                for name, event in active.items()
+                if (confirmation := breakout(code, event)) is not None
+            },
             confluence_scores=scores,
             doubles=list(latest_pairs.values()),
             rectangles=boxes,

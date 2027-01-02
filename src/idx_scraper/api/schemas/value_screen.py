@@ -21,7 +21,18 @@ class ValueScreenRow(BaseModel):
     swing_high_date: date
 
 
+class BreakoutConfirmation(BaseModel):
+    date: date
+    side: Literal["up", "down"]
+    volume_ratio: float | None
+    momentum_pct: float | None
+    sector_edge_pp: float | None
+    passed: int
+    available: int
+
+
 class ResearchStock(BaseModel):
+    breakout_confirmation: dict[str, BreakoutConfirmation] = Field(default_factory=dict)
     confluence_scores: dict[str, int] = Field(default_factory=dict)
     pennants: list[dict] = Field(default_factory=list)
     flags: list[dict] = Field(default_factory=list)
