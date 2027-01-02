@@ -18,6 +18,7 @@ from ..database import get_cursor
 from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResponse, ValueScreenRow
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 from .double_patterns import doubles, regimes
+from .flags import flags
 from .rectangles import rectangles
 from .shoulders import shoulders
 from .triangles import triangles
@@ -293,6 +294,9 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         signals = activity(history)
         pairs = doubles(history, latest=True)
         boxes = rectangles(history, latest=True)[:1]
+        latest_flags = {}
+        for flag in flags(history, latest=True):
+            latest_flags.setdefault(flag["kind"], flag)
         latest_shoulders = {}
         for pattern in shoulders(history, latest=True):
             latest_shoulders.setdefault(pattern["kind"], pattern)
@@ -304,7 +308,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             tags.append("Rectangle")
         tags.extend(
             name
-            for name, event in (latest_triangles | latest_shoulders).items()
+            for name, event in (latest_triangles | latest_shoulders | latest_flags).items()
             if event["state"] in ("detected", "confirmed", "retest")
         )
         latest_pairs = {}
@@ -334,6 +338,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             rectangles=boxes,
             triangles=list(latest_triangles.values()),
             shoulders=list(latest_shoulders.values()),
+            flags=list(latest_flags.values()),
             tags=tags,
             checks=checks,
             **signals,
@@ -449,6 +454,7 @@ def chart_research(code, day, horizon):
         rectangles=rectangles(bars, index=market),
         triangles=triangles(bars, index=market),
         shoulders=shoulders(bars, index=market),
+        flags=flags(bars, index=market),
         activity=activity_history(bars),
         scenario=close_scenario(bars),
         projection=projection([b.close for b in bars], horizon),
