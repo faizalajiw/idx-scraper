@@ -632,6 +632,40 @@ def cached_pattern_signals(screen, histories):
     )
 
 
+def strength_periods(histories, index, day):
+    sessions = sorted({bar.day for history in histories.values() for bar in history})
+    if not sessions or sessions[-1] != day:
+        return []
+    periods = []
+    for span in (5, 10, 20, 60):
+        if len(sessions) <= span:
+            break
+        start = sessions[-span - 1]
+        benchmark = None
+        if index.get(start) and index.get(day):
+            benchmark = round(100 * (index[day] / index[start] - 1), 5)
+        returns = {
+            code: round(100 * (bars[-1].close / bars[-span - 1].close - 1), 5)
+            for code, bars in histories.items()
+            if len(bars) > span and bars[-1].day == day and bars[-span - 1].day == start
+        }
+        periods.append(dict(span=span, start=start, ihsg=benchmark, returns=returns))
+    return periods
+
+
+def relative_strength(screen):
+    day = screen.price_date
+    histories = active_pattern_histories(screen)
+    with get_cursor() as cur:
+        cur.execute(
+            """select date, close::float8 as price from index_summary_daily
+            where code='COMPOSITE' and date between %s and %s and close>0""",
+            (day - PRICE_LOOKBACK, day),
+        )
+        index = {row["date"]: row["price"] for row in cur.fetchall()}
+    return dict(date=day, periods=strength_periods(histories, index, day))
+
+
 def smart_ranking(screen):
     day = screen.price_date
     histories = active_pattern_histories(screen)

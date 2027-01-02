@@ -101,6 +101,7 @@ riset.route.register(
         "/api/chart-tools/{code}",
         "/api/screener/pattern-ranking",
         "/api/screener/smart-ranking",
+        "/api/screener/relative-strength",
         "/api/screener/pattern-backtest",
     },
 )

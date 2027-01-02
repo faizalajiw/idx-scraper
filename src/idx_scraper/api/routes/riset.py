@@ -21,6 +21,7 @@ from ..analytics.value_screen import (
     get_value_screen,
     pattern_backtest,
     pattern_ranking,
+    relative_strength,
     smart_ranking,
 )
 from ..cache import research_cache_once
@@ -106,6 +107,18 @@ def value_screen(
     band: str = Query(default="61.8-78.6", pattern=r"^(38\.2-50|50-61\.8|61\.8-78\.6)$"),
 ) -> ValueScreenResponse:
     return get_value_screen(lookback, band)
+
+
+@route.get("/api/screener/relative-strength")
+def relative_strength_ranking():
+    screen = get_value_screen()
+    if not screen.price_date or not screen.universe:
+        raise HTTPException(404, "Data peringkat belum tersedia")
+    return research_cache_once(
+        f"relative-strength:{screen.price_date}:{screen.fundamentals_date}",
+        lambda: relative_strength(screen),
+        ttl=3600,
+    )
 
 
 @route.get("/api/screener/smart-ranking")
