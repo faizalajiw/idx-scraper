@@ -1,4 +1,4 @@
-"""Daily triangles, wedges and channels. Freeze both lines once the fourth pivot becomes observable."""
+"""Daily triangles, wedges, channels and broadening formations. Freeze both lines once the fourth pivot becomes observable."""
 
 from .double_patterns import outcome
 
@@ -45,7 +45,10 @@ def geometry(bars, points):
         and spread <= 0.25 * max(abs(dh), abs(dl))
         and spread * (t - start) <= min(0.12 * (high - low), 0.02 * bars[t].close)
     )
-    if parallel:
+    expanding = dh >= 2 * flat and dl <= -2 * flat
+    if expanding:
+        kind = "Broadening formation"
+    elif parallel:
         kind = "Ascending channel" if dh > 0 else "Descending channel"
         dh = dl = (dh + dl) / 2
         high = max(price - (i - start) * dh for i, top, price in points if top)
@@ -66,7 +69,10 @@ def geometry(bars, points):
     remaining = width + (dh - dl) * (t - start)
     if low <= 0 or width < low * 0.03:
         return None
-    if not parallel and (not 0 < remaining <= 0.85 * width or remaining <= dl - dh):
+    if expanding:
+        if remaining < 1.15 * width or low + (t - start) * dl <= 0:
+            return None
+    elif not parallel and (not 0 < remaining <= 0.85 * width or remaining <= dl - dh):
         return None
     for n, bar in enumerate(bars[start : t + 1]):
         ceiling, floor = high + n * dh, low + n * dl
@@ -88,6 +94,11 @@ def converging_patterns(bars, *, latest=False, index=None):
 
 
 def trend_patterns(bars, *, latest=False, index=None):
+    return line_patterns(bars, latest=latest, index=index)[:3]
+
+
+def line_patterns(bars, *, latest=False, index=None):
+    broadenings = []
     channels = []
     triangles_found = []
     wedges = []
@@ -117,7 +128,7 @@ def trend_patterns(bars, *, latest=False, index=None):
         for k in range(t, min(len(bars), t + WAIT + 1)):
             upper = high + (k - start) * dh
             lower = low + (k - start) * dl
-            if upper <= lower + 1e-8:
+            if upper <= lower + 1e-8 or lower <= 0:
                 event.update(state="expired", changed=bars[k].day)
                 break
             event.update(high=upper, low=lower, end=bars[k].day)
@@ -132,7 +143,7 @@ def trend_patterns(bars, *, latest=False, index=None):
                 confirmed=bars[k].day,
                 changed=bars[k].day,
             )
-            if kind.endswith(("wedge", "channel")) and k >= 20:
+            if not kind.endswith("triangle") and k >= 20:
                 volumes = [bar.volume for bar in bars[k - 20 : k]]
                 if bars[k].volume is not None and all(v is not None and v > 0 for v in volumes):
                     event["breakout_volume"] = bars[k].volume * 20 / sum(volumes)
@@ -149,10 +160,12 @@ def trend_patterns(bars, *, latest=False, index=None):
                 event.update(outcome(bars, k, index or {}))
                 event["followed3"] = event["followed3"] and upper + 3 * dh > lower + 3 * dl + 1e-8
             break
-        if kind.endswith("channel"):
+        if kind == "Broadening formation":
+            broadenings.append(event)
+        elif kind.endswith("channel"):
             channels.append(event)
         elif kind.endswith("wedge"):
             wedges.append(event)
         else:
             triangles_found.append(event)
-    return triangles_found[::-1], wedges[::-1], channels[::-1]
+    return triangles_found[::-1], wedges[::-1], channels[::-1], broadenings[::-1]

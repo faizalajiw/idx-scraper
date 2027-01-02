@@ -28,6 +28,7 @@ class ResearchStock(BaseModel):
     triples: list[dict] = Field(default_factory=list)
     cups: list[dict] = Field(default_factory=list)
     shoulders: list[dict] = Field(default_factory=list)
+    broadenings: list[dict] = Field(default_factory=list)
     channels: list[dict] = Field(default_factory=list)
     wedges: list[dict] = Field(default_factory=list)
     triangles: list[dict] = Field(default_factory=list)

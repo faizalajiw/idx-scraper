@@ -2,7 +2,12 @@ from datetime import date, timedelta
 
 import pytest
 
-from idx_scraper.api.analytics.triangles import converging_patterns, trend_patterns, triangles
+from idx_scraper.api.analytics.triangles import (
+    converging_patterns,
+    line_patterns,
+    trend_patterns,
+    triangles,
+)
 from idx_scraper.api.analytics.value_screen import PriceBar
 
 
@@ -132,3 +137,32 @@ def test_parallel_fit_wick_retest_and_timeout():
     assert trend_patterns(bars[:26])[2][0]["state"] == "retest"
     assert trend_patterns(bars)[2][0]["state"] == "failed"
     assert trend_patterns(sample(0.25, 0.25, *([114] * 10)))[2][0]["state"] == "expired"
+
+
+@pytest.mark.parametrize(("price", "direction"), [(132, "up"), (90, "down")])
+def test_megaphone_breakout(price, direction):
+    bars = sample(0.25, -0.25, price, *([price] * 5))
+    bars[:23] = [b._replace(volume=50) for b in bars[:23]]
+    assert not line_patterns(bars[:22])[3]
+    triangles_found, wedges, channels, events = line_patterns(bars[:23])
+    assert not triangles_found and not wedges and not channels
+    candidate = events[0]
+    assert candidate["kind"] == "Broadening formation" and candidate["state"] == "detected"
+    assert candidate["high"] - candidate["low"] > candidate["start_high"] - candidate["start_low"]
+    event = line_patterns(bars)[3][0]
+    assert event["direction"] == direction and event["breakout_volume"] == 2
+    assert event["points"] == candidate["points"]
+    assert event["returns"]["5"] == 1
+    recent = line_patterns(bars, latest=True)[3][0]
+    assert all(event[key] == value for key, value in recent.items())
+
+
+def test_megaphone_retest_expiration_and_rejections():
+    bars = sample(0.25, -0.25, 125.75, 128, 127, 125)
+    assert line_patterns(bars[:24])[3][0]["state"] == "detected"
+    assert line_patterns(bars[:25])[3][0]["state"] == "confirmed"
+    assert line_patterns(bars[:26])[3][0]["state"] == "retest"
+    assert line_patterns(bars)[3][0]["state"] == "failed"
+    assert line_patterns(sample(0.25, -0.25, *([110] * 10)))[3][0]["state"] == "expired"
+    for dh, dl in [(0, 0), (0.2, 0.4), (-0.2, 0.2), (0.25, 0.25), (0.25, 0), (0.05, -0.05)]:
+        assert not line_patterns(sample(dh, dl))[3]

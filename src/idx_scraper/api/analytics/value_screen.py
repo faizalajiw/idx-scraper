@@ -23,7 +23,7 @@ from .flags import pole_patterns
 from .rectangles import rectangles
 from .rounding import roundings
 from .shoulders import shoulders
-from .triangles import trend_patterns
+from .triangles import line_patterns
 from .triples import triples
 
 PRICE_LOOKBACK = timedelta(days=180)
@@ -316,7 +316,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         latest_shoulders = {}
         for pattern in shoulders(history, latest=True):
             latest_shoulders.setdefault(pattern["kind"], pattern)
-        triangles, wedges, channels = trend_patterns(history, latest=True)
+        triangles, wedges, channels, broadenings = line_patterns(history, latest=True)
         latest_channels = {}
         for channel in channels:
             latest_channels.setdefault(channel["kind"], channel)
@@ -335,6 +335,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
                 latest_triangles
                 | latest_wedges
                 | latest_channels
+                | {event["kind"]: event for event in broadenings[:1]}
                 | latest_shoulders
                 | latest_flags
                 | latest_pennants
@@ -372,6 +373,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             triangles=list(latest_triangles.values()),
             wedges=list(latest_wedges.values()),
             channels=list(latest_channels.values()),
+            broadenings=broadenings[:1],
             shoulders=list(latest_shoulders.values()),
             cups=list(latest_cups.values()),
             triples=list(latest_triples.values()),
@@ -486,7 +488,7 @@ def chart_research(code, day, horizon):
         for event in detect(recent[i - 22 : i])
     ]
     flags, pennants = pole_patterns(bars, index=market)
-    triangles, wedges, channels = trend_patterns(bars, index=market)
+    triangles, wedges, channels, broadenings = line_patterns(bars, index=market)
     return dict(
         code=code,
         date=day,
@@ -496,6 +498,7 @@ def chart_research(code, day, horizon):
         triangles=triangles,
         wedges=wedges,
         channels=channels,
+        broadenings=broadenings,
         shoulders=shoulders(bars, index=market),
         cups=cups(bars, index=market),
         triples=triples(bars, index=market),
