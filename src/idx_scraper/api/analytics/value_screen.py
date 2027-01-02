@@ -20,6 +20,7 @@ from .breakout_confirmation import breakout_evaluator
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
 from .cups import cups
 from .double_patterns import doubles, regimes
+from .false_breakout import false_breakout_evaluator
 from .flags import pole_patterns
 from .formations import formations
 from .pattern_backtest import simulate
@@ -285,6 +286,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
     breakout = breakout_evaluator(
         histories, {row["code"]: (row["sector"] or "").strip() for row in stocks}, all_sessions
     )
+    false_break = false_breakout_evaluator(histories)
     matches = []
     universe = []
     for row in stocks:
@@ -400,12 +402,19 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
                 and (score := confluence(event, history, signals)) is not None
             ):
                 scores[name] = score["score"]
+        confirmations = {
+            name: confirmation
+            for name, event in active.items()
+            if (confirmation := breakout(code, event)) is not None
+        }
+        false_breakouts = {
+            name: finding
+            for name, event in active.items()
+            if (finding := false_break(code, event, confirmations.get(name))) is not None
+        }
         stock = ResearchStock(
-            breakout_confirmation={
-                name: confirmation
-                for name, event in active.items()
-                if (confirmation := breakout(code, event)) is not None
-            },
+            breakout_confirmation=confirmations,
+            false_breakout=false_breakouts,
             confluence_scores=scores,
             doubles=list(latest_pairs.values()),
             rectangles=boxes,

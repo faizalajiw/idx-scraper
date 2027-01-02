@@ -31,8 +31,32 @@ class BreakoutConfirmation(BaseModel):
     available: int
 
 
+FalseBreakoutReason = Literal[
+    "close_inside",
+    "weak_volume",
+    "weak_momentum",
+    "weak_sector",
+    "near_level",
+    "wick_rejection",
+]
+
+
+class FalseBreakout(BaseModel):
+    status: Literal["failed", "late_failed", "risk"]
+    date: date
+    confirmed: date
+    side: Literal["up", "down"]
+    sessions_after: int
+    level: float
+    close_price: float
+    distance_pct: float
+    reclaimed: bool = False
+    reasons: list[FalseBreakoutReason] = Field(default_factory=list)
+
+
 class ResearchStock(BaseModel):
     breakout_confirmation: dict[str, BreakoutConfirmation] = Field(default_factory=dict)
+    false_breakout: dict[str, FalseBreakout] = Field(default_factory=dict)
     confluence_scores: dict[str, int] = Field(default_factory=dict)
     pennants: list[dict] = Field(default_factory=list)
     flags: list[dict] = Field(default_factory=list)
