@@ -21,6 +21,7 @@ from .cups import cups
 from .double_patterns import doubles, regimes
 from .flags import pole_patterns
 from .rectangles import rectangles
+from .rounding import roundings
 from .shoulders import shoulders
 from .triangles import converging_patterns
 from .triples import triples
@@ -303,6 +304,9 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         latest_flags = {}
         for flag in flags:
             latest_flags.setdefault(flag["kind"], flag)
+        latest_roundings = {}
+        for rounding in roundings(history, latest=True):
+            latest_roundings.setdefault(rounding["kind"], rounding)
         latest_triples = {}
         for triple in triples(history, latest=True):
             latest_triples.setdefault(triple["kind"], triple)
@@ -332,6 +336,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
                 | latest_pennants
                 | latest_cups
                 | latest_triples
+                | latest_roundings
             ).items()
             if event["state"] in ("detected", "confirmed", "retest")
         )
@@ -365,6 +370,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             shoulders=list(latest_shoulders.values()),
             cups=list(latest_cups.values()),
             triples=list(latest_triples.values()),
+            roundings=list(latest_roundings.values()),
             flags=list(latest_flags.values()),
             pennants=list(latest_pennants.values()),
             tags=tags,
@@ -487,6 +493,7 @@ def chart_research(code, day, horizon):
         shoulders=shoulders(bars, index=market),
         cups=cups(bars, index=market),
         triples=triples(bars, index=market),
+        roundings=roundings(bars, index=market),
         flags=flags,
         pennants=pennants,
         activity=activity_history(bars),

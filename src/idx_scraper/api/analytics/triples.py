@@ -38,34 +38,39 @@ def triples(bars, *, latest=False, index=None):
             changed=bars[t].day,
             state="detected",
         )
-        for k in range(t, min(t + 11, len(bars))):
-            bar = bars[k]
-            event["end"] = bar.day
-            if sign * (bar.close - boundary) < 0:
-                event.update(state="invalid", changed=bar.day)
-                break
-            if sign * (bar.close - trigger) <= 0:
-                if k == t + 10:
-                    event.update(state="expired", changed=bar.day)
-                continue
-            event.update(
-                state="confirmed",
-                confirmed=bar.day,
-                changed=bar.day,
-                direction="down" if top else "up",
-            )
-            if k >= 20 and bar.volume is not None:
-                volumes = [b.volume for b in bars[k - 20 : k]]
-                if all(v is not None and v > 0 for v in volumes):
-                    event["breakout_volume"] = 20 * bar.volume / sum(volumes)
-            for follow in bars[k + 1 : k + 4]:
-                if sign * (follow.close - trigger) < 0:
-                    event.update(state="failed", changed=follow.day)
-                    break
-                if event["state"] == "confirmed" and follow.low <= trigger <= follow.high:
-                    event.update(state="retest", changed=follow.day)
-            if not latest:
-                event.update(outcome(bars, k, index or {}))
-            break
+        track_breakout(event, bars, t, sign, latest, index)
         events.append(event)
     return events[::-1]
+
+
+def track_breakout(event, bars, t, sign, latest, index):
+    trigger, boundary = event["trigger"], event["boundary"]
+    for k in range(t, min(t + 11, len(bars))):
+        bar = bars[k]
+        event["end"] = bar.day
+        if sign * (bar.close - boundary) < 0:
+            event.update(state="invalid", changed=bar.day)
+            break
+        if sign * (bar.close - trigger) <= 0:
+            if k == t + 10:
+                event.update(state="expired", changed=bar.day)
+            continue
+        event.update(
+            state="confirmed",
+            confirmed=bar.day,
+            changed=bar.day,
+            direction="down" if sign < 0 else "up",
+        )
+        if k >= 20 and bar.volume is not None:
+            volumes = [b.volume for b in bars[k - 20 : k]]
+            if all(v is not None and v > 0 for v in volumes):
+                event["breakout_volume"] = 20 * bar.volume / sum(volumes)
+        for follow in bars[k + 1 : k + 4]:
+            if sign * (follow.close - trigger) < 0:
+                event.update(state="failed", changed=follow.day)
+                break
+            if event["state"] == "confirmed" and follow.low <= trigger <= follow.high:
+                event.update(state="retest", changed=follow.day)
+        if not latest:
+            event.update(outcome(bars, k, index or {}))
+        break
