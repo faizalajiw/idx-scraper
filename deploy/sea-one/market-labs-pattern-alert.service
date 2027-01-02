@@ -1,0 +1,19 @@
+[Unit]
+Description=Send Market Labs EOD chart pattern notifications
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/market-labs-calendar.env
+Environment=IDX_PATTERN_ALERT_BASE=http://100.117.130.117:3080
+EnvironmentFile=-/etc/market-labs-pattern-alert.env
+StateDirectory=market-labs-pattern-alert
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -E -s /usr/local/lib/market-labs-pattern-alert/pattern_formation_alert.py --state /var/lib/market-labs-pattern-alert/last-session
+TimeoutStartSec=75s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

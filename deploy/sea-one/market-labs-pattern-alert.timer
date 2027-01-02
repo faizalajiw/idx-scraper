@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the completed IDX session for new chart patterns
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 17,19,20,22:15:00 Asia/Jakarta
+AccuracySec=30s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
