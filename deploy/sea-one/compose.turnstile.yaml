@@ -10,11 +10,21 @@ services:
       IDX_TURNSTILE_SITE_KEY: ${IDX_TURNSTILE_SITE_KEY:?}
       IDX_TURNSTILE_SECRET: ${IDX_TURNSTILE_SECRET:?}
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       - ./turnstile.py:/gate/turnstile.py:ro
   proxy:
     image: nginx:1.28-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on: [login]
     ports:
       - "127.0.0.1:3081:8080"
