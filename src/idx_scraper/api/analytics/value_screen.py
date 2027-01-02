@@ -17,6 +17,7 @@ from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas.value_screen import IntradayQuote, ResearchStock, ValueScreenResponse, ValueScreenRow
 from .chart_tools import activity, activity_history, close_scenario, detect, patterns, projection
+from .cups import cups
 from .double_patterns import doubles, regimes
 from .flags import pole_patterns
 from .rectangles import rectangles
@@ -301,6 +302,9 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         latest_flags = {}
         for flag in flags:
             latest_flags.setdefault(flag["kind"], flag)
+        latest_cups = {}
+        for cup in cups(history, latest=True):
+            latest_cups.setdefault(cup["kind"], cup)
         latest_shoulders = {}
         for pattern in shoulders(history, latest=True):
             latest_shoulders.setdefault(pattern["kind"], pattern)
@@ -317,7 +321,12 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         tags.extend(
             name
             for name, event in (
-                latest_triangles | latest_wedges | latest_shoulders | latest_flags | latest_pennants
+                latest_triangles
+                | latest_wedges
+                | latest_shoulders
+                | latest_flags
+                | latest_pennants
+                | latest_cups
             ).items()
             if event["state"] in ("detected", "confirmed", "retest")
         )
@@ -349,6 +358,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             triangles=list(latest_triangles.values()),
             wedges=list(latest_wedges.values()),
             shoulders=list(latest_shoulders.values()),
+            cups=list(latest_cups.values()),
             flags=list(latest_flags.values()),
             pennants=list(latest_pennants.values()),
             tags=tags,
@@ -469,6 +479,7 @@ def chart_research(code, day, horizon):
         triangles=triangles,
         wedges=wedges,
         shoulders=shoulders(bars, index=market),
+        cups=cups(bars, index=market),
         flags=flags,
         pennants=pennants,
         activity=activity_history(bars),
