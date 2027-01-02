@@ -1,4 +1,5 @@
 import json
+import re
 from io import BytesIO
 
 import pytest
@@ -29,6 +30,20 @@ def client(monkeypatch):
             "Cf-Access-Jwt-Assertion": "first-session",
         },
     )
+
+
+def test_login_scripts_require_fresh_nonce(client):
+    nonces = set()
+    for _ in range(2):
+        page = client.get("/_gate/page")
+        policy = page.headers["content-security-policy"]
+        nonce = re.search(r"script-src 'nonce-([\w-]+)';", policy)[1]
+        nonces.add(nonce)
+        assert page.text.count("<script") == page.text.count(f'<script nonce="{nonce}"') == 3
+        assert "frame-src https://challenges.cloudflare.com;" in policy
+        assert "form-action 'none'" in policy
+        assert "no-store" in page.headers["cache-control"]
+    assert len(nonces) == 2
 
 
 def test_proof_is_limited_to_verified_session(client, monkeypatch):

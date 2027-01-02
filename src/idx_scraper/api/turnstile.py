@@ -98,8 +98,8 @@ def register_gate(app: FastAPI) -> None:
             headers={
                 "Cache-Control": "private, no-store",
                 "Content-Security-Policy": (
-                    f"default-src 'none'; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}' "
-                    "https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; "
+                    f"default-src 'none'; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; "
+                    "frame-src https://challenges.cloudflare.com; form-action 'none'; "
                     "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
                 ),
             },
