@@ -22,6 +22,7 @@ from .double_patterns import doubles, regimes
 from .flags import pole_patterns
 from .formations import formations
 from .pattern_backtest import simulate
+from .pattern_lab import LIVE, confluence, market_regimes, research_panel
 from .rectangles import rectangles
 from .rounding import roundings
 from .shoulders import shoulders
@@ -373,7 +374,29 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         zone = _zone(history, lookback, band)
         if zone:
             checks["Zona Fibonacci"] = zone["position"] == "inside"
+        active = (
+            latest_pairs
+            | latest_triangles
+            | latest_wedges
+            | latest_channels
+            | latest_shoulders
+            | latest_flags
+            | latest_pennants
+            | latest_cups
+            | latest_triples
+            | latest_roundings
+            | latest_formations
+            | {e["kind"]: e for e in [*boxes, *broadenings[:1]]}
+        )
+        scores = {}
+        for name, event in active.items():
+            if (
+                event["state"] in LIVE
+                and (score := confluence(event, history, signals)) is not None
+            ):
+                scores[name] = score["score"]
         stock = ResearchStock(
+            confluence_scores=scores,
             doubles=list(latest_pairs.values()),
             rectangles=boxes,
             triangles=list(latest_triangles.values()),
@@ -485,7 +508,8 @@ def chart_research(code, day, horizon):
             and extract(isodow from date)<=5 order by date""",
             (day - span, day),
         )
-        market = regimes(cur.fetchall())
+        index_rows = cur.fetchall()
+        market = regimes(index_rows)
     if not bars or bars[-1].day != day:
         return None
     recent = [bar for bar in bars if bar.day >= day - PRICE_LOOKBACK]
@@ -494,11 +518,15 @@ def chart_research(code, day, horizon):
         for i in range(max(22, len(recent) - 29), len(recent) + 1)
         for event in detect(recent[i - 22 : i])
     ]
+    history = pattern_history(bars, market)
     return dict(
         code=code,
         date=day,
         events=events,
-        **pattern_history(bars, market),
+        **history,
+        pattern_lab=research_panel(
+            bars, history, market_regimes(index_rows), activity(bars), pattern_history
+        ),
         activity=activity_history(bars),
         scenario=close_scenario(bars),
         projection=projection([b.close for b in bars], horizon),

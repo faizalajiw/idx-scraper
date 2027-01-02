@@ -22,6 +22,7 @@ class ValueScreenRow(BaseModel):
 
 
 class ResearchStock(BaseModel):
+    confluence_scores: dict[str, int] = Field(default_factory=dict)
     pennants: list[dict] = Field(default_factory=list)
     flags: list[dict] = Field(default_factory=list)
     formations: list[dict] = Field(default_factory=list)
