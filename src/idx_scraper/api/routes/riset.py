@@ -16,7 +16,7 @@ from idx_scraper import news
 from .. import analytics
 from ..analytics.target_timing import add_target_timing
 from ..analytics.top_picks_journal import load_journal
-from ..analytics.value_screen import chart_research, get_value_screen
+from ..analytics.value_screen import chart_research, get_value_screen, pattern_ranking
 from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas import (
@@ -100,6 +100,18 @@ def value_screen(
     band: str = Query(default="61.8-78.6", pattern=r"^(38\.2-50|50-61\.8|61\.8-78\.6)$"),
 ) -> ValueScreenResponse:
     return get_value_screen(lookback, band)
+
+
+@route.get("/api/screener/pattern-ranking")
+def pattern_performance():
+    screen = get_value_screen()
+    if not screen.price_date or not screen.universe:
+        raise HTTPException(404, "Data pola belum tersedia")
+    return research_cache_once(
+        f"pattern-ranking:{screen.price_date}:{screen.fundamentals_date}",
+        lambda: pattern_ranking(screen),
+        ttl=3600,
+    )
 
 
 @route.get("/api/chart-tools/{code}")

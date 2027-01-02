@@ -493,12 +493,21 @@ def chart_research(code, day, horizon):
         for i in range(max(22, len(recent) - 29), len(recent) + 1)
         for event in detect(recent[i - 22 : i])
     ]
-    flags, pennants = pole_patterns(bars, index=market)
-    triangles, wedges, channels, broadenings = line_patterns(bars, index=market)
     return dict(
         code=code,
         date=day,
         events=events,
+        **pattern_history(bars, market),
+        activity=activity_history(bars),
+        scenario=close_scenario(bars),
+        projection=projection([b.close for b in bars], horizon),
+    )
+
+
+def pattern_history(bars, market):
+    flags, pennants = pole_patterns(bars, index=market)
+    triangles, wedges, channels, broadenings = line_patterns(bars, index=market)
+    return dict(
         doubles=doubles(bars, index=market),
         rectangles=rectangles(bars, index=market),
         triangles=triangles,
@@ -512,7 +521,60 @@ def chart_research(code, day, horizon):
         formations=formations(bars, index=market),
         flags=flags,
         pennants=pennants,
-        activity=activity_history(bars),
-        scenario=close_scenario(bars),
-        projection=projection([b.close for b in bars], horizon),
     )
+
+
+def performance(histories, start):
+    groups = defaultdict(list)
+    for code, history in histories:
+        for events in history.values():
+            for event in events:
+                if not event.get("confirmed") or event["confirmed"] < start:
+                    continue
+                for h, ratio in event.get("returns", {}).items():
+                    if ratio > 0 and isfinite(ratio):
+                        groups[int(h), event["kind"]].append(
+                            (code, round((ratio - 1) * 100 - 0.4, 10))
+                        )
+    rows = []
+    for (bars, kind), samples in groups.items():
+        values = [v for _, v in samples]
+        rows.append(
+            dict(
+                bars=bars,
+                kind=kind,
+                n=len(values),
+                stocks=len({c for c, _ in samples}),
+                wins=sum(v > 0 for v in values),
+                mean=sum(values) / len(values),
+            )
+        )
+    return rows
+
+
+def pattern_ranking(screen):
+    day = screen.price_date
+    start = day - timedelta(days=89)
+    codes = [row.code for row in screen.universe]
+
+    def load():
+        with get_cursor() as cur:
+            cur.execute(
+                """select code, ex_date, ratio from research.corporate_actions
+                where ex_date between %s and %s and action_type in ('split','reverse_split','bonus','rights')""",
+                (day - PRICE_LOOKBACK, day),
+            )
+            actions = defaultdict(list)
+            excluded = set()
+            for row in cur.fetchall():
+                ratio = as_float(row["ratio"])
+                if not ratio or ratio <= 0:
+                    excluded.add(row["code"])
+                else:
+                    actions[row["code"]].append((row["ex_date"], ratio))
+            return _load_prices(cur, day, [c for c in codes if c not in excluded], actions)
+
+    histories = research_cache_once(f"value-history:{day}:{screen.fundamentals_date}", load) or {}
+    eligible = [c for c in codes if histories.get(c) and histories[c][-1].day == day]
+    rows = performance(((c, pattern_history(histories[c], {})) for c in eligible), start)
+    return dict(date=day, start=start, stocks=len(eligible), rows=rows)
