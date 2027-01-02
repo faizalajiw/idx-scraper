@@ -26,6 +26,7 @@ from .pattern_lab import LIVE, confluence, market_regimes, research_panel
 from .rectangles import rectangles
 from .rounding import roundings
 from .shoulders import shoulders
+from .smart_ranking import calibrate, rank_stocks
 from .triangles import line_patterns
 from .triples import triples
 
@@ -625,6 +626,19 @@ def cached_pattern_signals(screen, histories):
             ttl=3600,
         )
         or {}
+    )
+
+
+def smart_ranking(screen):
+    day = screen.price_date
+    histories = active_pattern_histories(screen)
+    return dict(
+        date=day,
+        start=day - timedelta(days=89),
+        split=day - timedelta(days=29),
+        stocks=len(histories),
+        rows=rank_stocks(screen.universe, histories),
+        calibration=calibrate(histories, cached_pattern_signals(screen, histories), day),
     )
 
 
