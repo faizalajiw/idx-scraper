@@ -8,11 +8,13 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Path, Query
+from fastapi.responses import JSONResponse
 from psycopg.errors import UndefinedFunction
 
 from idx_scraper import financial_filings, watchlist_store
 
 from .. import analytics, personal_watchlist, services
+from ..analytics.alert_performance import read_snapshot, summarize
 from ..analytics.value_screen import get_value_screen, pattern_alert_history
 from ..cache import research_cache_once
 from ..database import get_cursor
@@ -149,6 +151,27 @@ def watchlist_alerts(owner: WatchlistOwner) -> dict[str, dict]:
         return personal_watchlist.read_price_alerts(owner)
     except sqlite3.Error as exc:
         raise HTTPException(503, "Alert Watchlist sementara tidak tersedia") from exc
+
+
+@route.get("/api/watchlist/alert-performance")
+def watchlist_alert_performance(owner: WatchlistOwner) -> JSONResponse:
+    snapshot = read_snapshot()
+    if snapshot is None:
+        return JSONResponse(None, headers={"Cache-Control": "private, no-store"})
+    try:
+        saved = (
+            personal_watchlist.read(owner)
+            if owner is not None
+            else watchlist_store.read_watchlist()
+        )
+    except sqlite3.Error as exc:
+        raise HTTPException(503, "Watchlist sementara tidak tersedia") from exc
+    samples = [row for code in set(saved) for row in snapshot["by_code"].get(code, [])]
+    return JSONResponse(
+        {k: snapshot[k] for k in ("date", "start", "stocks", "market")}
+        | {"watchlist": summarize(samples)},
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @route.get("/api/watchlist/pattern-history/{code}")

@@ -1,0 +1,10 @@
+[Unit]
+Description=Build the Market Labs alert performance snapshot
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker exec market-labs-api-1 nice -n 10 python -m idx_scraper.api.analytics.alert_performance
+TimeoutStartSec=180
+

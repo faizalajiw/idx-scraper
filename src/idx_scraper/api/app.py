@@ -76,6 +76,7 @@ emiten.route.register(
         "/api/watchlist",
         "/api/watchlist/alerts",
         "/api/watchlist/pattern-history/{code}",
+        "/api/watchlist/alert-performance",
         "/api/watchlist/alerts/{code}",
         "/api/watchlist/{code}",
         "/api/stocks/{code}/history",
