@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from idx_scraper.api.analytics.triangles import triangles
+from idx_scraper.api.analytics.triangles import converging_patterns, triangles
 from idx_scraper.api.analytics.value_screen import PriceBar
 
 
@@ -65,3 +65,35 @@ def test_forward_outcome_and_screener():
     assert event["market"] == "up"
     assert "returns" not in triangles(bars, latest=True)[0]
     assert not triangles(sample(0, 0.5, *[122] * 21), latest=True)
+
+
+@pytest.mark.parametrize(
+    ("dh", "dl", "name"), [(0.2, 0.4, "Rising wedge"), (-0.4, -0.2, "Falling wedge")]
+)
+@pytest.mark.parametrize(("price", "direction"), [(128, "up"), (90, "down")])
+def test_wedge_direction_volume_and_history(dh, dl, name, price, direction):
+    bars = sample(dh, dl, price, *([price] * 5))
+    bars[:23] = [b._replace(volume=50) for b in bars[:23]]
+    assert converging_patterns(bars[:22]) == ([], [])
+    candidate = converging_patterns(bars[:23])[1][0]
+    assert candidate["state"] == "detected" and candidate["kind"] == name
+    other, events = converging_patterns(bars)
+    assert not other
+    event = events[0]
+    assert event["points"] == candidate["points"]
+    assert event["direction"] == direction and event["breakout_volume"] == 2
+    assert event["returns"]["5"] == 1
+    recent = converging_patterns(bars, latest=True)[1][0]
+    assert all(event[key] == val for key, val in recent.items())
+
+
+def test_wedge_touch_retest_failure_and_expiration():
+    bars = sample(0.2, 0.4, 124.6, 126, 125, 124)
+    assert converging_patterns(bars[:24])[1][0]["state"] == "detected"
+    assert converging_patterns(bars[:25])[1][0]["state"] == "confirmed"
+    assert converging_patterns(bars[:26])[1][0]["state"] == "retest"
+    assert converging_patterns(bars)[1][0]["state"] == "failed"
+    assert converging_patterns(sample(0.2, 0.2))[1] == []
+    assert converging_patterns(sample(-0.2, -0.4))[1] == []
+    event = converging_patterns(sample(0.2, 0.4, *([120] * 10)))[1][0]
+    assert event["state"] == "expired"

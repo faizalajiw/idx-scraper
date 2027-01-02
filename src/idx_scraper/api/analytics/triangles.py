@@ -1,4 +1,4 @@
-"""Daily triangles. Freeze both lines once the fourth pivot becomes observable."""
+"""Daily triangles and wedges. Freeze both lines once the fourth pivot becomes observable."""
 
 from .double_patterns import outcome
 
@@ -44,6 +44,10 @@ def geometry(bars, points):
         kind = "Descending triangle"
     elif dh <= -flat * 2 and dl >= 2 * flat:
         kind = "Symmetrical triangle"
+    elif 2 * flat <= dh < dl:
+        kind = "Rising wedge"
+    elif dh < dl <= -2 * flat:
+        kind = "Falling wedge"
     else:
         return None
     width = high - low
@@ -62,7 +66,12 @@ def geometry(bars, points):
 
 
 def triangles(bars, *, latest=False, index=None):
-    events = []
+    return converging_patterns(bars, latest=latest, index=index)[0]
+
+
+def converging_patterns(bars, *, latest=False, index=None):
+    triangles_found = []
+    wedges = []
     last = {}
     for points in pivots(bars):
         setup = geometry(bars, points)
@@ -104,6 +113,10 @@ def triangles(bars, *, latest=False, index=None):
                 confirmed=bars[k].day,
                 changed=bars[k].day,
             )
+            if kind.endswith("wedge") and k >= 20:
+                volumes = [bar.volume for bar in bars[k - 20 : k]]
+                if bars[k].volume is not None and all(v is not None and v > 0 for v in volumes):
+                    event["breakout_volume"] = bars[k].volume * 20 / sum(volumes)
             for n, bar in enumerate(bars[k + 1 : k + 4], 1):
                 if upper + n * dh <= lower + n * dl + 1e-8:
                     break
@@ -117,5 +130,8 @@ def triangles(bars, *, latest=False, index=None):
                 event.update(outcome(bars, k, index or {}))
                 event["followed3"] = event["followed3"] and upper + 3 * dh > lower + 3 * dl + 1e-8
             break
-        events.append(event)
-    return events[::-1]
+        if kind.endswith("wedge"):
+            wedges.append(event)
+        else:
+            triangles_found.append(event)
+    return triangles_found[::-1], wedges[::-1]

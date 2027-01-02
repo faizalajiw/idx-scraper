@@ -59,23 +59,7 @@ def patterns(bars):
     if len(bars) < 40:
         return []
     window = bars[-40:]
-    highs, lows = [], []
-    for i in range(2, 38):
-        group = window[i - 2 : i + 3]
-        if window[i].high == max(b.high for b in group) and window[i].high > window[i + 1].high:
-            highs.append((i, window[i].high))
-        if window[i].low == min(b.low for b in group) and window[i].low < window[i + 1].low:
-            lows.append((i, window[i].low))
     found = []
-    if len(highs) >= 3 and len(lows) >= 3:
-
-        def slope(points):
-            (i, a), (_, mid), (j, b) = points[-3:]
-            return (b / a - 1) / (j - i) if min(a, b) <= mid <= max(a, b) else None
-
-        top, bottom = slope(highs), slope(lows)
-        if top is not None and bottom is not None and top < bottom < -0.0005:
-            found.append("Falling wedge")
     prior = window[-21:-1]
     ceiling = max(b.high for b in prior)
     if ceiling / min(b.low for b in prior) <= 1.1 and window[-1].close > ceiling:

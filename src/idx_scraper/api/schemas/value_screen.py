@@ -24,6 +24,7 @@ class ValueScreenRow(BaseModel):
 class ResearchStock(BaseModel):
     flags: list[dict] = Field(default_factory=list)
     shoulders: list[dict] = Field(default_factory=list)
+    wedges: list[dict] = Field(default_factory=list)
     triangles: list[dict] = Field(default_factory=list)
     rectangles: list[dict] = Field(default_factory=list)
     doubles: list[dict] = Field(default_factory=list)

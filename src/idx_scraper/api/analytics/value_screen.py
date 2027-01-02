@@ -21,7 +21,7 @@ from .double_patterns import doubles, regimes
 from .flags import flags
 from .rectangles import rectangles
 from .shoulders import shoulders
-from .triangles import triangles
+from .triangles import converging_patterns
 
 PRICE_LOOKBACK = timedelta(days=180)
 REPORT_MAX_AGE = timedelta(days=185)
@@ -300,15 +300,21 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
         latest_shoulders = {}
         for pattern in shoulders(history, latest=True):
             latest_shoulders.setdefault(pattern["kind"], pattern)
+        triangles, wedges = converging_patterns(history, latest=True)
+        latest_wedges = {}
+        for wedge in wedges:
+            latest_wedges.setdefault(wedge["kind"], wedge)
         latest_triangles = {}
-        for triangle in triangles(history, latest=True):
+        for triangle in triangles:
             latest_triangles.setdefault(triangle["kind"], triangle)
         tags = [event["label"] for event in detect(history)] + patterns(history)
         if boxes and boxes[0]["state"] in ("detected", "confirmed", "retest"):
             tags.append("Rectangle")
         tags.extend(
             name
-            for name, event in (latest_triangles | latest_shoulders | latest_flags).items()
+            for name, event in (
+                latest_triangles | latest_wedges | latest_shoulders | latest_flags
+            ).items()
             if event["state"] in ("detected", "confirmed", "retest")
         )
         latest_pairs = {}
@@ -337,6 +343,7 @@ def _screen(day: date, snapshot: date, lookback: int, band: str) -> ValueScreenR
             doubles=list(latest_pairs.values()),
             rectangles=boxes,
             triangles=list(latest_triangles.values()),
+            wedges=list(latest_wedges.values()),
             shoulders=list(latest_shoulders.values()),
             flags=list(latest_flags.values()),
             tags=tags,
@@ -446,13 +453,15 @@ def chart_research(code, day, horizon):
         for i in range(max(22, len(recent) - 29), len(recent) + 1)
         for event in detect(recent[i - 22 : i])
     ]
+    triangles, wedges = converging_patterns(bars, index=market)
     return dict(
         code=code,
         date=day,
         events=events,
         doubles=doubles(bars, index=market),
         rectangles=rectangles(bars, index=market),
-        triangles=triangles(bars, index=market),
+        triangles=triangles,
+        wedges=wedges,
         shoulders=shoulders(bars, index=market),
         flags=flags(bars, index=market),
         activity=activity_history(bars),
