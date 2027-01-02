@@ -8,7 +8,7 @@ from idx_scraper.api.analytics.value_screen import PriceBar
 def sample():
     return [
         PriceBar(date(2026, 1, 1) + timedelta(days=i), 102 + i, 99 + i, 100 + i, 100 + i, 100)
-        for i in range(90)
+        for i in range(105)
     ]
 
 
@@ -18,7 +18,7 @@ def test_calibrate_failed_breakouts_and_purge_overlap():
     def event(i):
         return dict(kind="Double bottom", confirmed=bars[i].day, state="failed")
 
-    signals = {"AAA": {"doubles": [event(54), event(55), event(61), event(88), event(61)]}}
+    signals = {"AAA": {"doubles": [event(54), event(55), event(61), event(103), event(61)]}}
     rows = calibrate({"AAA": bars}, signals, bars[-1].day)
     assert [(r["test"], r["n"]) for r in rows if r["bars"] == 5] == [(False, 1), (True, 1)]
     assert all(r["bucket"] == 60 and r["wins"] == 1 for r in rows)
@@ -46,4 +46,4 @@ def test_ranking_uses_prior_resistance_and_eligible_candidates():
     )
     rows = rank_stocks([stock], {"AAA": bars})
     assert len(rows) == 6
-    assert next(r for r in rows if r["category"] == "breakout")["detail"] == 190
+    assert next(r for r in rows if r["category"] == "breakout")["detail"] == 205

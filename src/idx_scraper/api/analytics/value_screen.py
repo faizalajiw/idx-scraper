@@ -635,7 +635,7 @@ def smart_ranking(screen):
     return dict(
         date=day,
         start=day - timedelta(days=89),
-        split=day - timedelta(days=29),
+        split=day - timedelta(days=44),
         stocks=len(histories),
         rows=rank_stocks(screen.universe, histories),
         calibration=calibrate(histories, cached_pattern_signals(screen, histories), day),

@@ -74,7 +74,7 @@ def rank_stocks(stocks, histories):
 
 
 def calibrate(histories, signals, day):
-    split = day - timedelta(days=29)
+    split = day - timedelta(days=44)
     groups = defaultdict(list)
     for code, collections in signals.items():
         bars = histories.get(code, [])
