@@ -1,0 +1,17 @@
+[Unit]
+Description=Notify Market Labs of security events
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/market-labs-calendar.env
+StateDirectory=market-labs-security-notify
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -I /usr/local/lib/market-labs-security-notify.py --state /var/lib/market-labs-security-notify/last-sent.json
+TimeoutStartSec=30s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
