@@ -56,7 +56,16 @@ def test_cloudflare_watchlists_are_isolated(monkeypatch, tmp_path):
     path = "/api/watchlist"
     alerts = path + "/alerts"
     account = "/api/account"
-    emiten.route.register(app, paths={account, path, path + "/{code}", alerts, alerts + "/{code}"})
+    history = path + "/pattern-history/{code}"
+    emiten.route.register(
+        app, paths={account, path, path + "/{code}", alerts, alerts + "/{code}", history}
+    )
+    monkeypatch.setattr(
+        emiten, "get_value_screen", lambda: SimpleNamespace(price_date="2026-12-30")
+    )
+    monkeypatch.setattr(
+        emiten, "pattern_alert_history", lambda code, day: dict(code=code, date=day, rows=[])
+    )
     journal = "/api/paper/positions"
     paper.route.register(app, paths={journal, journal + "/{position_id}/close"})
     with TestClient(app) as client:
@@ -96,6 +105,14 @@ def test_cloudflare_watchlists_are_isolated(monkeypatch, tmp_path):
         assert client.get(path, headers=a).json() == []
         assert client.get(path, headers=b).json() == []
         assert client.post(path, headers=a, json={"codes": ["BBCA"]}).status_code == 200
+        path_history = history.format(code="BBCA")
+        assert client.get(path_history).status_code == 401
+        assert client.get(path_history, headers=b).status_code == 404
+        stored_history = client.get(path_history, headers=a)
+        assert stored_history.status_code == 200
+        assert stored_history.headers["cache-control"] == "private, no-store"
+        assert stored_history.json()["code"] == "BBCA"
+        assert client.get(path_history, headers=b).status_code == 404
         assert client.put(path, headers=b, json={"codes": ["TLKM"]}).status_code == 200
         stored_a = client.get(path, headers=a)
         assert stored_a.headers["Cache-Control"] == "private, no-store"

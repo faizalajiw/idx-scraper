@@ -13,6 +13,8 @@ from psycopg.errors import UndefinedFunction
 from idx_scraper import financial_filings, watchlist_store
 
 from .. import analytics, personal_watchlist, services
+from ..analytics.value_screen import get_value_screen, pattern_alert_history
+from ..cache import research_cache_once
 from ..database import get_cursor
 from ..schemas import (
     HoldCheckResponse,
@@ -147,6 +149,29 @@ def watchlist_alerts(owner: WatchlistOwner) -> dict[str, dict]:
         return personal_watchlist.read_price_alerts(owner)
     except sqlite3.Error as exc:
         raise HTTPException(503, "Alert Watchlist sementara tidak tersedia") from exc
+
+
+@route.get("/api/watchlist/pattern-history/{code}")
+def watchlist_pattern_history(
+    code: Annotated[str, Path(pattern=r"^[A-Z]{4}$")], owner: WatchlistOwner
+):
+    try:
+        saved = (
+            personal_watchlist.read(owner)
+            if owner is not None
+            else watchlist_store.read_watchlist()
+        )
+    except sqlite3.Error as exc:
+        raise HTTPException(503, "Watchlist sementara tidak tersedia") from exc
+    if code not in saved:
+        raise HTTPException(404, "Saham tidak ada di Watchlist")
+    screen = get_value_screen()
+    day = screen.price_date
+    if not day:
+        raise HTTPException(404, "Sesi penutupan belum tersedia")
+    return research_cache_once(
+        f"pattern-alert-history:{code}:{day}", lambda: pattern_alert_history(code, day)
+    )
 
 
 @route.put("/api/watchlist/alerts/{code}", status_code=204)

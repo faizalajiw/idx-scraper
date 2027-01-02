@@ -490,22 +490,28 @@ def get_value_screen(lookback: int = 90, band: str = "61.8-78.6") -> ValueScreen
     )
 
 
+def _adjusted_pattern_bars(cur, code, day, span):
+    cur.execute(
+        """select ex_date, ratio from research.corporate_actions
+        where code=%s and ex_date between %s and %s
+        and action_type in ('split','reverse_split','bonus','rights')""",
+        (code, day - span, day),
+    )
+    actions = []
+    for event in cur.fetchall():
+        ratio = as_float(event["ratio"])
+        if not ratio or ratio <= 0:
+            return []
+        actions.append((event["ex_date"], ratio))
+    return _load_prices(cur, day, [code], {code: actions}, span).get(code, [])
+
+
 def chart_research(code, day, horizon):
     span = timedelta(days=850)
     with get_cursor() as cur:
-        cur.execute(
-            """select ex_date, ratio from research.corporate_actions
-            where code=%s and ex_date between %s and %s
-            and action_type in ('split','reverse_split','bonus','rights')""",
-            (code, day - span, day),
-        )
-        actions = []
-        for event in cur.fetchall():
-            ratio = as_float(event["ratio"])
-            if not ratio or ratio <= 0:
-                return None
-            actions.append((event["ex_date"], ratio))
-        bars = _load_prices(cur, day, [code], {code: actions}, span).get(code, [])
+        bars = _adjusted_pattern_bars(cur, code, day, span)
+        if not bars or bars[-1].day != day:
+            return None
         cur.execute(
             """select date, close::float8 as price from index_summary_daily
             where code='COMPOSITE' and date between %s and %s and close>0
@@ -514,8 +520,6 @@ def chart_research(code, day, horizon):
         )
         index_rows = cur.fetchall()
         market = regimes(index_rows)
-    if not bars or bars[-1].day != day:
-        return None
     recent = [bar for bar in bars if bar.day >= day - PRICE_LOOKBACK]
     events = [
         event
@@ -535,6 +539,37 @@ def chart_research(code, day, horizon):
         scenario=close_scenario(bars),
         projection=projection([b.close for b in bars], horizon),
     )
+
+
+def pattern_alert_history(code, day):
+    with get_cursor() as cur:
+        bars = _adjusted_pattern_bars(cur, code, day, PRICE_LOOKBACK)
+    if not bars or bars[-1].day != day:
+        return dict(code=code, date=day, available=False, rows=[])
+    start = bars[-30:][0].day
+    rows = []
+    seen = set()
+    for events in pattern_history(bars, {}).values():
+        for event in events:
+            detected = event.get("detected")
+            confirmed = event.get("confirmed")
+            if not any(d is not None and start <= d <= day for d in (detected, confirmed)):
+                continue
+            key = (event["kind"], detected, confirmed, tuple(map(tuple, event["points"])))
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append(
+                dict(
+                    kind=event["kind"],
+                    status=event["state"],
+                    detected=detected,
+                    confirmed=confirmed,
+                    changed=event["changed"],
+                )
+            )
+    rows.sort(key=lambda r: (r["changed"], r["detected"] or start, r["kind"]), reverse=True)
+    return dict(code=code, date=day, start=start, available=True, rows=rows)
 
 
 def pattern_history(bars, market):
